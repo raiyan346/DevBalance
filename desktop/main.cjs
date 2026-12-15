@@ -24,7 +24,7 @@ function show(packet) {
   cue = packet.cue;
   expiry = setTimeout(
     stop,
-    1000 * (cue.settings.bubbleSeconds + cue.settings.walkSeconds / cue.settings.speed + 12)
+    1000 * (cue.settings.bubbleSeconds + (2 * cue.settings.walkSeconds) / cue.settings.speed + 12)
   );
   const tracker = (tracking = spawn(
     'powershell.exe',
@@ -55,9 +55,9 @@ function show(packet) {
     const r = screen.screenToDipRect(null, { x, y, width, height });
     const h = Math.min(370, r.height);
     win.setBounds({
-      x: r.x + 8,
-      y: r.y + r.height - h - 8,
-      width: Math.max(1, r.width - 16),
+      x: r.x,
+      y: r.y + r.height - h,
+      width: r.width,
       height: h
     });
     if (!win.isVisible()) win.showInactive();
@@ -98,7 +98,9 @@ app
       if (msg.type === 'ready') process.stdout.write('ready\n');
       if (!cue || msg.id !== cue.id) return;
       if (msg.type === 'finished') stop();
-      if (msg.type === 'action') process.stdout.write(JSON.stringify(msg) + '\n');
+      if (msg.type === 'action' || (msg.type === 'notified' && win.isVisible())) {
+        process.stdout.write(JSON.stringify(msg) + '\n');
+      }
     });
     const input = createInterface({ input: process.stdin });
     input.on('close', () => app.quit());
@@ -110,8 +112,7 @@ app
         return;
       }
       if (msg.type === 'play') show(msg);
-      else if (msg.type === 'clear') {
-        win.webContents.send('cue', msg);
+      else if (msg.type === 'clear' && (!msg.id || msg.id === cue?.id)) {
         stop();
       } else if (msg.type === 'result' && msg.id === cue?.id) win.webContents.send('cue', msg);
     });

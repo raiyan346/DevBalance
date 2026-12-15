@@ -26,5 +26,10 @@
 </g>
 <g class="arm a"><use href="#arm"/></g><g transform="translate(140 0) scale(-1 1)"><g class="arm b"><use href="#arm"/></g></g>
 <g fill="url(#steel)"><circle cx="49" cy="131" r="6"/><circle cx="91" cy="131" r="6"/></g>
+<g class="folded-arms" fill="url(#steel)">
+<path d="M39 132q-13 1-11 15l4 14q4 10 17 7l43-15-5-13-37 10-3-12q-2-7-8-6Z"/>
+<path d="M101 132q13 1 11 15l-4 14q-4 10-17 7l-43-15 5-13 37 10 3-12q2-7 8-6Z"/>
+<path d="m56 143-4 11m10-9-4 11m35-3 12 4m-68-4 12 4" fill="none" stroke-width="1.7"/>
+</g>
 <g class="cup"><path d="M95 145h23l-3 27H98z" fill="#dffaff"/><path d="M98 154q4-3 9 0t8 0l-2 15h-13z" stroke="none" fill="#24bcee"/><path d="M99 163h8q5 5 0 9h-9" fill="url(#steel)"/></g>
 </g></svg>

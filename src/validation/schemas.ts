@@ -288,6 +288,7 @@ export const DevBalanceHistorySchema = z.object({
 
 export const WebviewMessageSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('previewBuddy') }),
+  z.object({ type: z.literal('connectBuddy') }),
   z.object({ type: z.literal('ready') }),
   z.object({ type: z.literal('navigate'), section: DashboardSectionSchema }),
   z.object({ type: z.literal('openAnalyticsPanel') }),

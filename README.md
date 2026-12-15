@@ -11,12 +11,16 @@ A desktop VS Code extension for water intake, offline Salah schedules, movement 
 4. Set the glass size, daily goal and intervals in Hydration. Log a glass to update the animated water level. Use Focus for sessions and wellness breaks, and Reminders for custom schedules. Settings includes English/Tamil, hours, status bar, motion and JSON backup controls.
 
 ## Hydration Buddy
-Open **DevBalance: Preview Hydration Buddy** or use **Settings → Hydration Buddy**. Preview actions never change your log. The 116 px guardian walks in the bottom panel, not across your code. Choose direction, size, speed, duration, chime, reduced motion and English/Tamil or custom messages. New installations remind every 30 minutes. Choose a preset or type a custom interval and leave the field to save. Explicit intervals are preserved.
+Open **DevBalance → Hydration → Hydration Buddy** and turn on **Enable animated buddy**. With **Enter from → Left**, the armored guardian walks to the center, shows “Time to hydrate,” then walks back to the left edge. Edit its entry side, height, speed, walk time, message duration, chime, motion and message from the same section. Select **Preview animation** to try the sequence without changing your water log.
 
 Keep the panel open, opt into auto-reveal, or select **Show Buddy** on a native reminder. Drank Water records one configured glass; Snooze postpones the alert; Dismiss and timeout record nothing. Native and panel actions share a single-use reminder ID. The chime depends on webview audio permissions. Turning off the character keeps native reminders active.
 
 ### Optional Windows desktop mode
-The separate [desktop app](desktop/) is not in the VSIX. For source installs run npm ci --prefix desktop and node desktop/node_modules/electron/install.js. Choose Desktop in Buddy settings, run **DevBalance: Connect Desktop Buddy**, select the trusted desktop folder and approve launching Electron. Reconnect after restarting VS Code. The app exchanges messages over child process pipes and uses Windows foreground window bounds, not editor contents. It hides on minimize, respects the inactive preference, and exits with the extension. Remote/unsupported or disconnected hosts use the native panel. VS Code itself cannot draw arbitrary overlays.
+1. Install the [desktop companion](desktop/) with `npm ci --prefix desktop` from the source folder.
+2. In **Hydration → Hydration Buddy**, set **Display** to **VS Code window (Windows)** and select **Connect Desktop Buddy**. If prompted, select the source project's `desktop` folder and approve the launch.
+3. Once connected, select **Preview animation** with VS Code in the foreground. Keep hydration reminders enabled to see the same walk at your scheduled interval.
+
+Reconnect after restarting VS Code. The companion positions the buddy using the VS Code window bounds. It hides on minimize and respects the inactive preference. If the overlay cannot display a scheduled prompt, DevBalance shows a native reminder with a **Show Buddy** action for the bottom panel.
 
 The transparent SVG rig is based on the supplied character for local use. Do not publicly redistribute the artwork or derived bundle without appropriate rights. The original WebP is excluded from packaging.
 

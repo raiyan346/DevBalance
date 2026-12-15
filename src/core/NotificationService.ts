@@ -77,19 +77,20 @@ export class NotificationService {
       const dismissLabel = t(lang, 'common.dismiss');
 
       const buddy = handlers.buddy;
-      const cue = buddy.start(settings);
       const show = lang === 'ta' ? 'நண்பனைக் காட்டு' : 'Show Buddy';
-      const actions =
-        cue.settings.enabled && !buddy.visible
-          ? [show, drankLabel, snoozeLabel, dismissLabel]
-          : [drankLabel, snoozeLabel, dismissLabel];
-      void vscode.window.showInformationMessage(msg, ...actions).then((choice) => {
-        if (choice === show) buddy.reveal(cue.id);
-        else if (choice)
-          void buddy.respond(
-            cue.id,
-            choice === drankLabel ? 'drink' : choice === snoozeLabel ? 'snooze' : 'dismiss'
-          );
+      buddy.start(settings, false, (cue) => {
+        const actions =
+          cue.settings.enabled && !buddy.visible
+            ? [show, drankLabel, snoozeLabel, dismissLabel]
+            : [drankLabel, snoozeLabel, dismissLabel];
+        void vscode.window.showInformationMessage(msg, ...actions).then((choice) => {
+          if (choice === show) buddy.reveal(cue.id);
+          else if (choice)
+            void buddy.respond(
+              cue.id,
+              choice === drankLabel ? 'drink' : choice === snoozeLabel ? 'snooze' : 'dismiss'
+            );
+        });
       });
       return;
     }

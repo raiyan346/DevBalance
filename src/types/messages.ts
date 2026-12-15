@@ -6,6 +6,7 @@ import type {
   ScheduledEvent
 } from './events';
 import type { AnalyticsSummary, DailyHydrationRecord, DevBalanceHistory } from './history';
+import type { DesktopBuddyStatus } from './mascot';
 import type {
   CustomReminder,
   DevBalanceSettings,
@@ -19,6 +20,7 @@ export type DashboardSection =
 export interface DashboardSnapshot {
   now: number;
   settings: DevBalanceSettings;
+  desktopBuddyStatus: DesktopBuddyStatus;
   todayHydration: DailyHydrationRecord;
   prayerSchedule: DailyPrayerSchedule;
   pomodoro: PomodoroState;
@@ -57,6 +59,7 @@ type SettingsPatch<T> = { [K in keyof T]?: T[K] extends object ? SettingsPatch<T
 
 export type WebviewToExtensionMessage =
   | { type: 'previewBuddy' }
+  | { type: 'connectBuddy' }
   | { type: 'ready' }
   | { type: 'navigate'; section: DashboardSection }
   | { type: 'openAnalyticsPanel' }

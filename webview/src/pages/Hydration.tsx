@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Clock, Droplets, Pencil, RotateCcw, Trash2 } from 'lucide-react';
 import { WaterWave } from '../components/WaterWave';
+import { BuddySettings } from '../components/mascot/BuddySettings';
 import { useApp } from '../context/AppContext';
 import { formatCountdownHMS, useLiveNow } from '../hooks/useCountdown';
 
@@ -217,6 +218,8 @@ export const HydrationPage: React.FC = () => {
           <span>{t('hydration.workingHoursNote')}</span>
         </label>
       </div>
+
+      <BuddySettings showHydrationControls={false} />
 
       {/* Today's Entries History */}
       <div className="db-card p-3 space-y-2">

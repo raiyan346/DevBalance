@@ -28,15 +28,22 @@ body:has(.buddy-rest) {
   display: block;
   overflow: visible;
 }
-.guardian .cup {
+.guardian .cup,
+.guardian .folded-arms,
+.waiting .guardian .arm,
+.buddy-rest .guardian .arm {
   display: none;
 }
+.waiting .guardian .folded-arms,
+.buddy-rest .guardian .folded-arms {
+  display: block;
+}
 .buddy-stage {
-  --h: min(var(--size), calc(100vh - 20px), 44vw);
+  --h: min(var(--size), max(34px, calc(100vh - 160px)), 44vw);
   --w: calc(var(--h) * 0.667);
   --pad: clamp(10px, 3vw, 38px);
-  --start: var(--pad);
-  --end: calc(100% - var(--w) - var(--pad));
+  --start: calc(0px - var(--w) - 16px);
+  --center: calc(50% - var(--w) / 2);
   position: relative;
   height: 100%;
   overflow: hidden;
@@ -44,15 +51,14 @@ body:has(.buddy-rest) {
   isolation: isolate;
 }
 .buddy-stage.left {
-  --end: var(--pad);
-  --start: calc(100% - var(--w) - var(--pad));
+  --start: calc(100% + 16px);
 }
 .walker {
   position: absolute;
   bottom: 8px;
   height: var(--h);
   width: var(--w);
-  left: var(--end);
+  left: var(--center);
 }
 .walker:before {
   content: '';
@@ -61,61 +67,45 @@ body:has(.buddy-rest) {
   background: radial-gradient(ellipse, #041a18aa, transparent 70%);
   z-index: -1;
 }
-.entering .walker {
-  left: var(--start);
-  animation: arrive 0.8s ease-out both;
-}
 .walking .walker {
   animation: cross var(--travel) linear both;
 }
-.exiting .walker {
-  animation: depart 1s ease-in both;
+.returning .walker {
+  animation: cross var(--travel) linear reverse both;
 }
 .left.walking .guardian,
-.left.entering .guardian {
+.right.returning .guardian {
   transform: scaleX(-1);
 }
 .guardian .hood {
   transform-origin: 50% 58%;
 }
 .walking .hood,
-.entering .hood {
+.returning .hood {
   transform: translateX(4px) rotate(3deg);
 }
-.turning .hood {
-  animation: face 0.5s ease-out;
-}
-.walking .trunk,
-.walking .cape,
-.walking .arm,
-.walking .leg {
+:is(.walking, .returning) :is(.trunk, .cape, .arm, .leg) {
   animation: stride var(--step) linear infinite;
   transform-origin: 35% 84%;
 }
-.walking .leg.b {
+:is(.walking, .returning) .leg.b {
   animation-name: stride-back;
   animation-delay: calc(var(--step) * -0.5);
 }
-.walking .arm {
+:is(.walking, .returning) .arm {
   transform-origin: 26% 66%;
   animation-name: swing;
 }
-.walking .trunk {
+:is(.walking, .returning) .trunk {
   animation-name: bounce;
   animation-duration: calc(var(--step) * 0.5);
 }
-.walking .cape {
+:is(.walking, .returning) .cape {
   transform-origin: 50% 57%;
   animation-name: flutter;
 }
-.talking .hood,
 .waiting .hood {
   animation: nod 1.5s ease-in-out infinite;
-}
-.talking .arm.b,
-.waiting .arm.b {
-  transform-origin: 26% 66%;
-  transform: rotate(67deg);
 }
 .drinking .arm.b {
   transform-origin: 26% 66%;
@@ -135,7 +125,8 @@ body:has(.buddy-rest) {
 }
 .buddy-speech {
   position: absolute;
-  right: var(--pad);
+  left: 50%;
+  translate: -50%;
   bottom: calc(var(--h) + 14px);
   width: min(345px, calc(100vw - 2 * var(--pad)));
   max-height: calc(100vh - var(--h) - 20px);
@@ -145,17 +136,15 @@ body:has(.buddy-rest) {
   color: var(--vscode-foreground, #effefa);
   background: var(--vscode-editorWidget-background, #112c2a);
   border: 1px solid #39ba9766;
-  border-radius: 17px 17px 4px 17px;
+  border-radius: 17px;
   box-shadow: 0 5px 20px #02141325;
   animation: pop 0.4s ease-out;
-  transform-origin: 90% bottom;
+  transform-origin: center bottom;
   font: 13px/1.45 system-ui;
   overflow-wrap: anywhere;
 }
-.left .buddy-speech {
-  right: auto;
-  left: var(--pad);
-  border-radius: 17px 17px 17px 4px;
+.buddy-message {
+  margin-top: 4px;
 }
 .buddy-line,
 .buddy-actions,
@@ -197,23 +186,19 @@ body:has(.buddy-rest) {
 .buddy-actions button:focus-visible {
   outline: 2px solid #38bdf8;
 }
-@media (max-height: 280px) and (min-width: 390px) {
+@media (max-height: 225px) and (min-width: 580px) {
+  .buddy-stage {
+    --h: min(var(--size), calc(100vh - 20px));
+  }
   .buddy-speech {
     bottom: 12px;
-    right: calc(var(--w) + var(--pad) + 12px);
+    left: calc(50% + var(--w) / 2 + 12px);
+    translate: none;
     max-height: calc(100vh - 20px);
-    width: min(345px, calc(100vw - var(--w) - 2 * var(--pad) - 12px));
-  }
-  .left .buddy-speech {
-    left: calc(var(--w) + var(--pad) + 12px);
+    width: min(345px, calc(50% - var(--w) / 2 - var(--pad) - 12px));
   }
 }
-@media (max-width: 389px), (min-height: 281px) {
-  .buddy-stage {
-    --h: min(var(--size), max(34px, calc(100vh - 150px)), 44vw);
-  }
-}
-@media (max-height: 145px) and (max-width: 389px) {
+@media (max-height: 145px) and (max-width: 579px) {
   .buddy-speech {
     bottom: 4px;
     max-height: calc(100vh - 8px);
@@ -223,36 +208,12 @@ body:has(.buddy-rest) {
   animation: none !important;
   transition: none !important;
 }
-@keyframes arrive {
-  from {
-    opacity: 0;
-    transform: translateY(12px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
 @keyframes cross {
   from {
     left: var(--start);
   }
   to {
-    left: var(--end);
-  }
-}
-@keyframes face {
-  from {
-    transform: translateX(4px) rotate(3deg);
-  }
-  to {
-    transform: none;
-  }
-}
-@keyframes depart {
-  to {
-    opacity: 0;
-    transform: translateY(18px) scale(0.94);
+    left: var(--center);
   }
 }
 @keyframes stride {

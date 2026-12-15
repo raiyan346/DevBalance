@@ -20,6 +20,7 @@ it('validates saved buddy preferences independently of water reminders', () => {
   expect(DevBalanceSettingsSchema.safeParse(settings).success).toBe(false);
 });
 it('supports Tamil and literal custom text', () => {
+  expect(messageFor(false, buddyDefaults, 30)).toBe('Drink a glass of water, then carry on.');
   expect(messageFor(true, buddyDefaults, 30)).toMatch(/[அ-ஹ]/);
   expect(messageFor(false, { ...buddyDefaults, message: ' My break ' }, 30)).toBe('My break');
 });

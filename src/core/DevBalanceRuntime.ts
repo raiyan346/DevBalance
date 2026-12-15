@@ -88,7 +88,8 @@ export class DevBalanceRuntime implements vscode.Disposable {
           await this.scheduler.reconcile();
           this.emitSnapshot();
         }
-      }
+      },
+      () => this.emitSnapshot()
     );
     const notificationHandlers: NotificationHandlers = {
       buddy: this.buddy,
@@ -285,6 +286,7 @@ export class DevBalanceRuntime implements vscode.Disposable {
     return {
       now: nowMs,
       settings,
+      desktopBuddyStatus: this.buddy.desktopStatus,
       todayHydration,
       prayerSchedule,
       pomodoro,
@@ -402,6 +404,9 @@ export class DevBalanceRuntime implements vscode.Disposable {
       switch (msg.type) {
         case 'previewBuddy':
           this.buddy.preview();
+          break;
+        case 'connectBuddy':
+          await vscode.commands.executeCommand('devbalance.connectBuddy');
           break;
         case 'ready':
           this.emitSnapshot();

@@ -8,13 +8,14 @@ export const buddyDefaults = {
   sound: false,
   autoReveal: false,
   reducedMotion: false,
-  random: true,
+  random: false,
   message: '',
   mode: 'panel' as 'panel' | 'desktop',
   hideInactive: true
 };
 export type BuddySettings = typeof buddyDefaults;
 export type BuddyAction = 'drink' | 'snooze' | 'dismiss';
+export type DesktopBuddyStatus = 'unavailable' | 'disconnected' | 'connecting' | 'connected';
 export type Cue = {
   id: string;
   preview: boolean;
@@ -27,12 +28,12 @@ export type Cue = {
 export function messageFor(ta: boolean, settings: BuddySettings, minutes: number) {
   const messages = ta
     ? [
-        'தண்ணீர் குடிக்க வேண்டிய நேரம்!',
+        'ஒரு குவளை தண்ணீர் குடித்துவிட்டு வேலையைத் தொடருங்கள்.',
         'சிறிது தண்ணீர் குடித்து புத்துணர்ச்சி பெறுங்கள்!',
         'தண்ணீர் குடித்து உற்சாகமாக இருங்கள்!'
       ]
     : [
-        "Hey, Developer! It's time to drink some water.",
+        'Drink a glass of water, then carry on.',
         'Hydration break! Drink some water.',
         'Even great developers need water.',
         'Take a sip and keep coding!',

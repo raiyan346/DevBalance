@@ -1,9 +1,14 @@
 import { useApp } from '../../context/AppContext';
 import { buddyDefaults } from '../../../../src/types/mascot';
-export function BuddySettings() {
+export function BuddySettings({
+  showHydrationControls = true
+}: {
+  showHydrationControls?: boolean;
+}) {
   const { snapshot, send } = useApp();
   if (!snapshot) return null;
   const { buddy, hydration, general } = snapshot.settings;
+  const { desktopBuddyStatus } = snapshot;
   const ta = general.language === 'ta';
   const label = (en: string, tamil: string) => (ta ? tamil : en);
   function update(key: string, value: string | number | boolean) {
@@ -35,24 +40,27 @@ export function BuddySettings() {
       <summary className="cursor-pointer font-semibold">
         {label('Hydration Buddy', 'தண்ணீர் நண்பன்')}
       </summary>
-      <label className="flex justify-between">
-        {label('Water reminders', 'தண்ணீர் நினைவூட்டல்கள்')}
-        <input
-          type="checkbox"
-          checked={hydration.enabled}
-          onChange={(e) =>
-            send({ type: 'updateSettings', patch: { hydration: { enabled: e.target.checked } } })
-          }
-        />
-      </label>
+      {showHydrationControls && (
+        <label className="flex justify-between">
+          {label('Water reminders', 'தண்ணீர் நினைவூட்டல்கள்')}
+          <input
+            type="checkbox"
+            checked={hydration.enabled}
+            onChange={(e) =>
+              send({ type: 'updateSettings', patch: { hydration: { enabled: e.target.checked } } })
+            }
+          />
+        </label>
+      )}
       {(
         [
-          ['enabled', 'Animated buddy', 'அசைவூட்டம்'],
-          ['autoReveal', 'Reveal panel automatically', 'தானாகக் காட்டு'],
+          ['enabled', 'Enable animated buddy', 'அசைவூட்டம்'],
           ['sound', 'Buddy chime', 'ஒலி'],
           ['reducedMotion', 'Reduce motion', 'அசைவைக் குறை'],
           ['random', 'Random messages', 'சீரற்ற செய்திகள்'],
-          ['hideInactive', 'Hide desktop buddy when inactive', 'செயலற்றபோது மறை']
+          buddy.mode === 'desktop'
+            ? (['hideInactive', 'Hide when VS Code is inactive', 'செயலற்றபோது மறை'] as const)
+            : (['autoReveal', 'Reveal panel automatically', 'தானாகக் காட்டு'] as const)
         ] as const
       ).map(([k, en, tm]) => (
         <label key={k} className="flex justify-between">
@@ -61,29 +69,31 @@ export function BuddySettings() {
         </label>
       ))}
       <div className="grid grid-cols-2 gap-2">
-        {numbers.map(([k, title, value, min, max, step]) => (
-          <label key={k}>
-            {title}
-            <input
-              className="db-input"
-              key={value}
-              type="number"
-              min={min}
-              max={max}
-              step={step ?? 1}
-              defaultValue={value}
-              list={k === 'intervalMinutes' ? 'intervals' : undefined}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') e.currentTarget.blur();
-              }}
-              onBlur={(e) => {
-                const input = e.target;
-                if (input.value && input.checkValidity()) update(k, input.valueAsNumber);
-                else input.value = String(value);
-              }}
-            />
-          </label>
-        ))}
+        {numbers
+          .filter(([k]) => showHydrationControls || !(k in hydration))
+          .map(([k, title, value, min, max, step]) => (
+            <label key={k}>
+              {title}
+              <input
+                className="db-input"
+                key={value}
+                type="number"
+                min={min}
+                max={max}
+                step={step ?? 1}
+                defaultValue={value}
+                list={k === 'intervalMinutes' ? 'intervals' : undefined}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') e.currentTarget.blur();
+                }}
+                onBlur={(e) => {
+                  const input = e.target;
+                  if (input.value && input.checkValidity()) update(k, input.valueAsNumber);
+                  else input.value = String(value);
+                }}
+              />
+            </label>
+          ))}
       </div>
       <datalist id="intervals">
         {[15, 30, 45, 60, 90].map((n) => (
@@ -91,14 +101,14 @@ export function BuddySettings() {
         ))}
       </datalist>
       <label className="block">
-        {label('Direction', 'திசை')}
+        {label('Enter from', 'நுழையும் பக்கம்')}
         <select
           className="db-input"
           value={buddy.direction}
           onChange={(e) => update('direction', e.target.value)}
         >
-          <option value="right">→</option>
-          <option value="left">←</option>
+          <option value="right">{label('Left', 'இடது')}</option>
+          <option value="left">{label('Right', 'வலது')}</option>
         </select>
       </label>
       <label className="block">
@@ -109,11 +119,32 @@ export function BuddySettings() {
           onChange={(e) => update('mode', e.target.value)}
         >
           <option value="panel">{label('Native panel', 'கீழ் பலகை')}</option>
-          <option value="desktop">{label('Desktop (Windows)', 'டெஸ்க்டாப்')}</option>
+          <option value="desktop">
+            {label('VS Code window (Windows)', 'VS Code சாளரம் (Windows)')}
+          </option>
         </select>
       </label>
       {buddy.mode === 'desktop' && (
-        <small>Run DevBalance: Connect Desktop Buddy. Otherwise the native panel is used.</small>
+        <div className="space-y-2">
+          {desktopBuddyStatus === 'unavailable' ? (
+            <p>
+              {label('The window overlay requires local Windows.', 'சாளரக் காட்சிக்கு Windows தேவை.')}
+            </p>
+          ) : (
+            <button
+              type="button"
+              className="db-btn-secondary"
+              disabled={!buddy.enabled || desktopBuddyStatus !== 'disconnected'}
+              onClick={() => send({ type: 'connectBuddy' })}
+            >
+              {desktopBuddyStatus === 'connected'
+                ? label('Desktop Buddy connected', 'டெஸ்க்டாப் நண்பன் இணைக்கப்பட்டது')
+                : desktopBuddyStatus === 'connecting'
+                  ? label('Connecting…', 'இணைக்கிறது…')
+                  : label('Connect Desktop Buddy', 'டெஸ்க்டாப் நண்பனை இணை')}
+            </button>
+          )}
+        </div>
       )}
       <label className="block">
         {label('Custom message (overrides random)', 'தனிப்பயன் செய்தி')}
