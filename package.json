@@ -1,0 +1,439 @@
+{
+  "name": "devbalance",
+  "displayName": "DevBalance",
+  "description": "Code. Hydrate. Pray. Repeat. Intelligent hydration reminders, offline Salah & Jumu'ah scheduling, custom Azan audio, Pomodoro focus timer, wellness breaks, and analytics.",
+  "version": "1.0.0",
+  "publisher": "devbalance",
+  "license": "MIT",
+  "icon": "assets/icon.png",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/devbalance/devbalance-vscode.git"
+  },
+  "bugs": {
+    "url": "https://github.com/devbalance/devbalance-vscode/issues"
+  },
+  "homepage": "https://github.com/devbalance/devbalance-vscode#readme",
+  "keywords": [
+    "productivity",
+    "wellness",
+    "hydration",
+    "water-reminder",
+    "salah",
+    "prayer-times",
+    "jumuah",
+    "azan",
+    "pomodoro",
+    "focus-timer",
+    "eye-rest",
+    "reminders"
+  ],
+  "categories": [
+    "Other",
+    "Visualization"
+  ],
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "extensionKind": [
+    "ui",
+    "workspace"
+  ],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "main": "./dist/extension.js",
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "devbalance-sidebar",
+          "title": "DevBalance",
+          "icon": "assets/icons/activity-bar.svg"
+        }
+      ],
+      "panel": [
+        {
+          "id": "devbalance-buddy",
+          "title": "Hydration Buddy",
+          "icon": "assets/icons/activity-bar.svg"
+        }
+      ]
+    },
+    "views": {
+      "devbalance-sidebar": [
+        {
+          "type": "webview",
+          "id": "devbalance.dashboardView",
+          "name": "DevBalance",
+          "contextualTitle": "DevBalance",
+          "icon": "assets/icons/activity-bar.svg"
+        }
+      ],
+      "devbalance-buddy": [
+        {
+          "id": "devbalance.buddy",
+          "type": "webview",
+          "name": "Hydration Buddy",
+          "icon": "assets/icons/activity-bar.svg"
+        }
+      ]
+    },
+    "commands": [
+      {
+        "command": "devbalance.openDashboard",
+        "title": "DevBalance: Open Dashboard",
+        "icon": "$(heart)"
+      },
+      {
+        "command": "devbalance.openSettings",
+        "title": "DevBalance: Open Settings",
+        "icon": "$(settings-gear)"
+      },
+      {
+        "command": "devbalance.logWater",
+        "title": "DevBalance: Log Water",
+        "icon": "$(beaker)"
+      },
+      {
+        "command": "devbalance.showPrayerTimes",
+        "title": "DevBalance: Show Prayer Times",
+        "icon": "$(clock)"
+      },
+      {
+        "command": "devbalance.markPrayerComplete",
+        "title": "DevBalance: Mark Prayer Complete",
+        "icon": "$(check)"
+      },
+      {
+        "command": "devbalance.enableAzanAudio",
+        "title": "DevBalance: Enable Azan Audio",
+        "icon": "$(unmute)"
+      },
+      {
+        "command": "devbalance.disableAzanAudio",
+        "title": "DevBalance: Disable Azan Audio",
+        "icon": "$(mute)"
+      },
+      {
+        "command": "devbalance.previewAzanAudio",
+        "title": "DevBalance: Preview Azan Audio",
+        "icon": "$(play)"
+      },
+      {
+        "command": "devbalance.stopAzanAudio",
+        "title": "DevBalance: Stop Azan Audio",
+        "icon": "$(debug-stop)"
+      },
+      {
+        "command": "devbalance.changeAzanAudio",
+        "title": "DevBalance: Change Azan Audio",
+        "icon": "$(folder-opened)"
+      },
+      {
+        "command": "devbalance.addReminder",
+        "title": "DevBalance: Add Reminder",
+        "icon": "$(bell-plus)"
+      },
+      {
+        "command": "devbalance.startFocusSession",
+        "title": "DevBalance: Start Focus Session",
+        "icon": "$(play-circle)"
+      },
+      {
+        "command": "devbalance.pauseFocusSession",
+        "title": "DevBalance: Pause Focus Session",
+        "icon": "$(debug-pause)"
+      },
+      {
+        "command": "devbalance.startEyeBreak",
+        "title": "DevBalance: Start Eye Break",
+        "icon": "$(eye)"
+      },
+      {
+        "command": "devbalance.pauseReminders",
+        "title": "DevBalance: Pause Reminders",
+        "icon": "$(bell-slash)"
+      },
+      {
+        "command": "devbalance.resumeReminders",
+        "title": "DevBalance: Resume Reminders",
+        "icon": "$(bell)"
+      },
+      {
+        "command": "devbalance.showAnalytics",
+        "title": "DevBalance: Show Analytics",
+        "icon": "$(graph)"
+      },
+      {
+        "command": "devbalance.testNotification",
+        "title": "DevBalance: Test Notification",
+        "icon": "$(megaphone)"
+      },
+      {
+        "command": "devbalance.exportData",
+        "title": "DevBalance: Export Data",
+        "icon": "$(export)"
+      },
+      {
+        "command": "devbalance.resetSettings",
+        "title": "DevBalance: Reset Settings",
+        "icon": "$(discard)"
+      },
+      {
+        "command": "devbalance.previewBuddy",
+        "title": "DevBalance: Preview Hydration Buddy"
+      },
+      {
+        "command": "devbalance.connectBuddy",
+        "title": "DevBalance: Connect Desktop Buddy"
+      }
+    ],
+    "configuration": {
+      "title": "DevBalance",
+      "properties": {
+        "devbalance.general.language": {
+          "type": "string",
+          "enum": [
+            "en",
+            "ta"
+          ],
+          "default": "en",
+          "scope": "application",
+          "description": "Interface and notification language (English or Tamil)."
+        },
+        "devbalance.general.timeFormat": {
+          "type": "string",
+          "enum": [
+            "12h",
+            "24h"
+          ],
+          "default": "12h",
+          "scope": "application",
+          "description": "Display clock format (12-hour or 24-hour)."
+        },
+        "devbalance.general.missedReminderBehavior": {
+          "type": "string",
+          "enum": [
+            "skip",
+            "summarize",
+            "deliverLatest"
+          ],
+          "default": "skip",
+          "scope": "application",
+          "description": "How overdue reminders are handled after system sleep or restart."
+        },
+        "devbalance.statusBar.enabled": {
+          "type": "boolean",
+          "default": true,
+          "scope": "application",
+          "description": "Show DevBalance summary in the VS Code Status Bar."
+        },
+        "devbalance.statusBar.showNextPrayer": {
+          "type": "boolean",
+          "default": true,
+          "scope": "application",
+          "description": "Show next Salah countdown in the Status Bar."
+        },
+        "devbalance.statusBar.showWaterCountdown": {
+          "type": "boolean",
+          "default": true,
+          "scope": "application",
+          "description": "Show next water reminder countdown in the Status Bar."
+        },
+        "devbalance.statusBar.showFocusTimer": {
+          "type": "boolean",
+          "default": true,
+          "scope": "application",
+          "description": "Show active Pomodoro timer in the Status Bar."
+        },
+        "devbalance.statusBar.compact": {
+          "type": "boolean",
+          "default": false,
+          "scope": "application",
+          "description": "Use compact Status Bar layout."
+        },
+        "devbalance.hydration.enabled": {
+          "type": "boolean",
+          "default": true,
+          "scope": "application",
+          "description": "Enable intelligent hydration reminders."
+        },
+        "devbalance.hydration.intervalMinutes": {
+          "type": "number",
+          "default": 30,
+          "minimum": 5,
+          "maximum": 360,
+          "scope": "application",
+          "description": "Example default hydration reminder interval in minutes (editable)."
+        },
+        "devbalance.hydration.dailyGoalMl": {
+          "type": "number",
+          "default": 2000,
+          "minimum": 250,
+          "maximum": 10000,
+          "scope": "application",
+          "description": "Editable daily water intake goal in milliliters."
+        },
+        "devbalance.hydration.defaultGlassMl": {
+          "type": "number",
+          "default": 250,
+          "minimum": 50,
+          "maximum": 2000,
+          "scope": "application",
+          "description": "Default glass size logged when clicking Drank Water."
+        },
+        "devbalance.hydration.snoozeMinutes": {
+          "type": "number",
+          "default": 5,
+          "minimum": 1,
+          "maximum": 120,
+          "scope": "application",
+          "description": "Hydration snooze duration in minutes."
+        },
+        "devbalance.salah.enabled": {
+          "type": "boolean",
+          "default": true,
+          "scope": "application",
+          "description": "Enable daily Islamic Salah reminders."
+        },
+        "devbalance.salah.calculationMethod": {
+          "type": "string",
+          "enum": [
+            "MuslimWorldLeague",
+            "Egyptian",
+            "Karachi",
+            "UmmAlQura",
+            "Dubai",
+            "MoonsightingCommittee",
+            "NorthAmerica",
+            "Kuwait",
+            "Qatar",
+            "Singapore",
+            "Tehran",
+            "Turkey",
+            "Other"
+          ],
+          "default": "MuslimWorldLeague",
+          "scope": "application",
+          "description": "Adhan prayer calculation method matching your local mosque timetable."
+        },
+        "devbalance.salah.madhab": {
+          "type": "string",
+          "enum": [
+            "Shafi",
+            "Hanafi"
+          ],
+          "default": "Shafi",
+          "scope": "application",
+          "description": "Asr juristic calculation preference."
+        },
+        "devbalance.salah.timingMode": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "manual",
+            "autoWithOffsets"
+          ],
+          "default": "auto",
+          "scope": "application",
+          "description": "Use automatic calculation, manual prayer schedule, or automatic with offsets."
+        },
+        "devbalance.friday.enabled": {
+          "type": "boolean",
+          "default": true,
+          "scope": "application",
+          "description": "Replace Dhuhr with Jumu'ah on Fridays when congregation time is configured."
+        },
+        "devbalance.audio.enabled": {
+          "type": "boolean",
+          "default": false,
+          "scope": "application",
+          "description": "Enable Azan audio playback for prayer notifications (disabled by default)."
+        },
+        "devbalance.audio.volume": {
+          "type": "number",
+          "default": 80,
+          "minimum": 0,
+          "maximum": 100,
+          "scope": "application",
+          "description": "Azan audio playback volume percentage (0-100)."
+        },
+        "devbalance.pomodoro.focusMinutes": {
+          "type": "number",
+          "default": 25,
+          "minimum": 1,
+          "maximum": 180,
+          "scope": "application",
+          "description": "Default Pomodoro focus duration in minutes."
+        },
+        "devbalance.pomodoro.shortBreakMinutes": {
+          "type": "number",
+          "default": 5,
+          "minimum": 1,
+          "maximum": 60,
+          "scope": "application",
+          "description": "Short break duration in minutes."
+        },
+        "devbalance.pomodoro.longBreakMinutes": {
+          "type": "number",
+          "default": 15,
+          "minimum": 1,
+          "maximum": 90,
+          "scope": "application",
+          "description": "Long break duration in minutes."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "vscode:prepublish": "npm run build",
+    "dev": "node scripts/dev.mjs",
+    "watch": "node scripts/dev.mjs",
+    "build": "node esbuild.config.mjs --production && npx vite build --config webview/vite.config.ts",
+    "build:ext": "node esbuild.config.mjs --production",
+    "build:webview": "npx vite build --config webview/vite.config.ts",
+    "typecheck": "tsc --noEmit && tsc -p webview/tsconfig.json --noEmit && tsc -p tsconfig.integration.json --noEmit",
+    "lint": "eslint src webview/src tests",
+    "format": "prettier --write \"src/**/*.{ts,tsx,json}\" \"webview/src/**/*.{ts,tsx,css}\" \"tests/**/*.ts\"",
+    "format:check": "prettier --check \"src/**/*.{ts,tsx,json}\" \"webview/src/**/*.{ts,tsx,css}\" \"tests/**/*.ts\"",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:integration": "npm run build && tsc -p tsconfig.integration.json && node out-test/tests/integration/runTest.js",
+    "package": "vsce package --no-dependencies -o devbalance-1.0.0.vsix"
+  },
+  "dependencies": {
+    "adhan": "^4.4.3",
+    "luxon": "^3.5.0",
+    "zod": "^3.24.1"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.17.0",
+    "@types/luxon": "^3.4.2",
+    "@types/mocha": "^10.0.10",
+    "@types/node": "^22.10.2",
+    "@types/react": "^18.3.0",
+    "@types/react-dom": "^18.3.0",
+    "@types/vscode": "^1.85.0",
+    "@vitejs/plugin-react": "^4.3.4",
+    "@vscode/test-electron": "^2.4.1",
+    "@vscode/vsce": "^3.2.1",
+    "autoprefixer": "^10.4.20",
+    "esbuild": "^0.24.2",
+    "eslint": "^9.17.0",
+    "eslint-plugin-react-hooks": "^5.1.0",
+    "framer-motion": "^11.15.0",
+    "lucide-react": "^0.469.0",
+    "mocha": "^11.0.1",
+    "postcss": "^8.4.49",
+    "prettier": "^3.4.2",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "recharts": "^2.15.0",
+    "tailwindcss": "^3.4.17",
+    "typescript": "^5.7.2",
+    "typescript-eslint": "^8.18.2",
+    "vite": "^6.0.7",
+    "vitest": "^2.1.8"
+  }
+}

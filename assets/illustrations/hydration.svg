@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120" fill="none">
+  <defs>
+    <linearGradient id="waterFill" x1="60" y1="20" x2="60" y2="106" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#38BDF8" />
+      <stop offset="100%" stop-color="#0284C7" />
+    </linearGradient>
+  </defs>
+  <path d="M60 14C60 14 28 53 28 76C28 93.67 42.33 108 60 108C77.67 108 92 93.67 92 76C92 53 60 14 60 14Z" fill="url(#waterFill)" fill-opacity="0.16" stroke="#0EA5E9" stroke-width="3" />
+  <path d="M33 77C40 72 47 72 54 77C61 82 68 82 75 77C80 73.5 84 73.5 87 76" stroke="#06B6D4" stroke-width="3" stroke-linecap="round" />
+  <circle cx="48" cy="87" r="3" fill="#38BDF8" fill-opacity="0.7" />
+  <circle cx="67" cy="91" r="2.2" fill="#22D3EE" fill-opacity="0.8" />
+  <circle cx="72" cy="83" r="1.8" fill="#BAE6FD" fill-opacity="0.9" />
+</svg>
