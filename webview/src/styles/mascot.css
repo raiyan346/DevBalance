@@ -146,6 +146,19 @@ body:has(.buddy-rest) {
 .buddy-message {
   margin-top: 4px;
 }
+.buddy-speech.buddy-speech-measure {
+  visibility: hidden;
+  animation: none;
+}
+.buddy-speech.buddy-speech-window {
+  inset: 0;
+  width: 100%;
+  max-height: none;
+  translate: none;
+  border-radius: 0;
+  box-shadow: none;
+  animation: none;
+}
 .buddy-line,
 .buddy-actions,
 .buddy-actions button {

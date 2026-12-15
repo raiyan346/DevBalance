@@ -1,4 +1,7 @@
 # Changelog
+## 1.0.3
+Hydration Buddy uses a separate Windows popup for Drank Water, Snooze, and Dismiss. The walking animation passes mouse input through to VS Code.
+
 ## 1.0.2
 Fixed mouse input on the Windows Hydration Buddy and improved Azan playback startup. Friday preparation reminders can play Azan when their time matches the configured audio timing.
 

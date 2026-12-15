@@ -4,43 +4,63 @@ const { createConnection } = require('node:net');
 const { createInterface } = require('node:readline');
 const path = require('node:path');
 let win,
+  prompt,
+  channel,
   tracking,
   cue,
   expiry,
   displayed = false,
   actionArea,
-  mouseTimer,
-  acceptsMouse = false;
+  promptShown = false,
+  actionSubmitted = false,
+  quitting = false;
 
-function updateMouseInput() {
-  let inside = false;
-  if (actionArea && win.isVisible()) {
-    const cursor = screen.getCursorScreenPoint();
-    const bounds = win.getContentBounds();
-    const x = cursor.x - bounds.x;
-    const y = cursor.y - bounds.y;
-    const area = actionArea;
-    inside = x >= area.x && x < area.x + area.width && y >= area.y && y < area.y + area.height;
+function positionWindow(window, bounds) {
+  const current = window.getBounds();
+  if (Object.keys(bounds).some((key) => bounds[key] !== current[key])) window.setBounds(bounds);
+}
+
+function updatePrompt() {
+  if (!prompt || prompt.isDestroyed()) return;
+  if (!cue || !actionArea || actionSubmitted || !win.isVisible()) {
+    prompt.hide();
+    return;
   }
-  if (inside !== acceptsMouse) {
-    acceptsMouse = inside;
-    win.setIgnoreMouseEvents(!inside);
+  const { x, y } = win.getContentBounds();
+  positionWindow(prompt, {
+    x: x + Math.floor(actionArea.x),
+    y: y + Math.floor(actionArea.y),
+    width: Math.ceil(actionArea.width),
+    height: Math.ceil(actionArea.height)
+  });
+  if (!promptShown) prompt.webContents.send('cue', { type: 'play', cue });
+  if (!prompt.isVisible()) {
+    prompt.showInactive();
+    prompt.moveTop();
+  }
+  if (!promptShown) {
+    promptShown = true;
+    channel.write(JSON.stringify({ type: 'notified', id: cue.id }) + '\n');
   }
 }
 
-function setActionArea(area) {
-  actionArea = area;
-  if (area) mouseTimer ??= setInterval(updateMouseInput, 16);
-  else {
-    clearInterval(mouseTimer);
-    mouseTimer = undefined;
-  }
-  if (win && !win.isDestroyed()) updateMouseInput();
+function submitAction(action) {
+  if (!cue || actionSubmitted || !prompt.isVisible()) return;
+  actionSubmitted = true;
+  updatePrompt();
+  win.webContents.send('cue', { type: 'working', id: cue.id });
+  channel.write(JSON.stringify({ type: 'action', id: cue.id, action }) + '\n');
 }
 
 function stop() {
   clearTimeout(expiry);
-  setActionArea(undefined);
+  actionArea = undefined;
+  promptShown = false;
+  actionSubmitted = false;
+  if (prompt && !prompt.isDestroyed()) {
+    prompt.hide();
+    prompt.webContents.send('cue', { type: 'clear' });
+  }
   tracking?.kill();
   tracking = undefined;
   cue = undefined;
@@ -70,7 +90,11 @@ function show(packet) {
     ],
     {
       windowsHide: true,
-      env: { ...process.env, BUDDY_BACKGROUND: cue.settings.hideInactive ? '0' : '1' }
+      env: {
+        ...process.env,
+        BUDDY_BACKGROUND: cue.settings.hideInactive ? '0' : '1',
+        BUDDY_OVERLAY_PID: String(process.pid)
+      }
     }
   ));
   tracker.stderr.pipe(process.stderr);
@@ -85,7 +109,7 @@ function show(packet) {
     if (tracker !== tracking) return;
     if (line === 'minimized' || (line === 'inactive' && cue.settings.hideInactive)) {
       win.hide();
-      updateMouseInput();
+      updatePrompt();
       return;
     }
     const values = line.split(',').map(Number);
@@ -93,14 +117,14 @@ function show(packet) {
     const [x, y, width, height] = values;
     const r = screen.screenToDipRect(null, { x, y, width, height });
     const h = Math.min(370, r.height);
-    win.setBounds({
+    positionWindow(win, {
       x: r.x,
       y: r.y + r.height - h,
       width: r.width,
       height: h
     });
     if (!win.isVisible()) win.showInactive();
-    updateMouseInput();
+    updatePrompt();
     if (!displayed) {
       displayed = true;
       win.webContents.send('cue', packet);
@@ -112,20 +136,17 @@ app
   .then(async () => {
     const { DEVBALANCE_BUDDY_PIPE: pipe, DEVBALANCE_BUDDY_WEBVIEW: webview } = process.env;
     if (!pipe || !webview) throw new Error('Missing Hydration Buddy connection details');
-    const channel = createConnection(pipe);
+    channel = createConnection(pipe);
     channel.once('error', (error) => {
       console.error(error);
       app.exit(1);
     });
     channel.once('close', () => app.quit());
-    win = new BrowserWindow({
+    const windowOptions = {
       show: false,
       frame: false,
-      transparent: true,
       alwaysOnTop: true,
-      focusable: false,
       skipTaskbar: true,
-      hasShadow: false,
       resizable: false,
       webPreferences: {
         preload: path.join(__dirname, 'preload.cjs'),
@@ -134,28 +155,57 @@ app
         nodeIntegration: false,
         backgroundThrottling: false
       }
+    };
+    win = new BrowserWindow({
+      ...windowOptions,
+      transparent: true,
+      focusable: false,
+      hasShadow: false
     });
-    win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
-    win.webContents.on('will-navigate', (event) => event.preventDefault());
+    prompt = new BrowserWindow({
+      ...windowOptions,
+      parent: win,
+      backgroundColor: '#112c2a'
+    });
+    for (const window of [win, prompt]) {
+      window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+      window.webContents.on('will-navigate', (event) => event.preventDefault());
+    }
     win.setIgnoreMouseEvents(true);
+    prompt.on('close', (event) => {
+      if (quitting) return;
+      event.preventDefault();
+      submitAction('dismiss');
+    });
+    const ready = new Set();
     ipcMain.on('buddy', (event, msg) => {
-      if (event.sender !== win.webContents) return;
-      if (msg.type === 'ready') channel.write('ready\n');
-      if (!cue || msg.id !== cue.id) return;
-      if (msg.type === 'action-area') {
-        const area = msg.area;
-        setActionArea(
-          area &&
-            [area.x, area.y, area.width, area.height].every(Number.isFinite) &&
-            area.width > 0 &&
-            area.height > 0
-            ? area
-            : undefined
-        );
+      const fromStage = event.sender === win.webContents;
+      const fromPrompt = event.sender === prompt.webContents;
+      if (!fromStage && !fromPrompt) return;
+      if (msg.type === 'ready') {
+        ready.add(event.sender);
+        if (ready.size === 2) channel.write('ready\n');
+        return;
       }
-      if (msg.type === 'finished') stop();
-      if (msg.type === 'action' || (msg.type === 'notified' && win.isVisible())) {
-        channel.write(JSON.stringify(msg) + '\n');
+      if (!cue || msg.id !== cue.id) return;
+      if (fromStage && msg.type === 'action-area') {
+        const area = msg.area;
+        actionArea =
+          area &&
+          [area.x, area.y, area.width, area.height].every(Number.isFinite) &&
+          area.width > 0 &&
+          area.height > 0
+            ? area
+            : undefined;
+        updatePrompt();
+      } else if (fromStage && msg.type === 'finished') {
+        stop();
+      } else if (
+        fromPrompt &&
+        msg.type === 'action' &&
+        ['drink', 'snooze', 'dismiss'].includes(msg.action)
+      ) {
+        submitAction(msg.action);
       }
     });
     const input = createInterface({ input: channel });
@@ -171,10 +221,16 @@ app
         stop();
       } else if (msg.type === 'result' && msg.id === cue?.id) win.webContents.send('cue', msg);
     });
-    await win.loadFile(webview, { hash: 'desktop-buddy' });
+    await Promise.all([
+      win.loadFile(webview, { hash: 'desktop-buddy' }),
+      prompt.loadFile(webview, { hash: 'desktop-buddy-prompt' })
+    ]);
   })
   .catch((error) => {
     console.error(error);
     app.exit(1);
   });
-app.on('before-quit', stop);
+app.on('before-quit', () => {
+  quitting = true;
+  stop();
+});

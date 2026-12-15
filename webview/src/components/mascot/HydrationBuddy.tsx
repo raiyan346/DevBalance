@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type Ref } from 'react';
 import { CheckCircle2, Droplet, Clock3, X } from 'lucide-react';
 import type { Cue, BuddyAction } from '../../../../src/types/mascot';
 import { getVsCodeApi } from '../../hooks/useVsCodeApi';
@@ -8,6 +8,7 @@ import '../../styles/mascot.css';
 type Phase = 'idle' | 'walking' | 'waiting' | 'drinking' | 'happy' | 'waving' | 'returning';
 type Packet =
   | { type: 'play'; cue: Cue }
+  | { type: 'working'; id: string }
   | { type: 'result'; id: string; action: BuddyAction }
   | { type: 'clear' };
 const desk = (
@@ -59,6 +60,9 @@ export function HydrationBuddy() {
         active.current = undefined;
         setCue(undefined);
         setPhase('idle');
+      } else if (msg.type === 'working' && msg.id === active.current) {
+        locked.current = true;
+        setBusy(true);
       } else if (msg.type === 'result' && msg.id === active.current) {
         locked.current = true;
         action.current = msg.action;
@@ -107,7 +111,7 @@ export function HydrationBuddy() {
   }, [cue, phase, reduced, waitingForAction]);
   useEffect(() => {
     if (phase !== 'waiting' || !cue) return;
-    send({ type: 'notified', id: cue.id });
+    if (!desk) send({ type: 'notified', id: cue.id });
     if (cue.settings.sound) {
       try {
         chime();
@@ -126,12 +130,10 @@ export function HydrationBuddy() {
     const observer = new ResizeObserver(updateActionArea);
     observer.observe(bubble);
     window.addEventListener('resize', updateActionArea);
-    bubble.addEventListener('animationend', updateActionArea);
     updateActionArea();
     return () => {
       observer.disconnect();
       window.removeEventListener('resize', updateActionArea);
-      bubble.removeEventListener('animationend', updateActionArea);
       send({ type: 'action-area', id: cue.id, area: null });
     };
   }, [cue, phase]);
@@ -148,7 +150,7 @@ export function HydrationBuddy() {
         </div>
       </div>
     );
-  const { settings: s, ta } = cue;
+  const { settings: s } = cue;
   const done = ['drinking', 'happy', 'waving'].includes(phase);
   function act(action: BuddyAction) {
     if (locked.current) return;
@@ -172,49 +174,111 @@ export function HydrationBuddy() {
         <CharacterSprite />
       </div>
       {(phase === 'waiting' || done) && (
-        <section
-          ref={speech}
-          className="buddy-speech"
-          aria-label={ta ? 'தண்ணீர் நண்பன்' : 'Hydration Buddy'}
-        >
-          <div className="buddy-line" role="status">
-            {done ? <CheckCircle2 /> : <Droplet />}
-            <strong>
-              {cue.preview ? (ta ? 'முன்னோட்டம் · ' : 'Preview · ') : ''}
-              {done
-                ? ta
-                  ? 'அருமை! புத்துணர்ச்சியுடன் தொடருங்கள்!'
-                  : 'Nice work! Stay refreshed.'
-                : ta
-                  ? 'தண்ணீர் குடிக்க வேண்டிய நேரம்'
-                  : 'Time to hydrate'}
-            </strong>
-          </div>
-          {!done && (
-            <>
-              <p className="buddy-message">{cue.message}</p>
-              <div className="buddy-actions">
-                <button disabled={busy} onClick={() => act('drink')}>
-                  {ta ? 'குடித்தேன்' : 'Drank Water'} · {cue.amount} ml
-                </button>
-                <button disabled={busy} onClick={() => act('snooze')}>
-                  <Clock3 size={13} />
-                  {ta ? 'ஒத்திவை' : 'Snooze'} {cue.snooze} {ta ? 'நிமி' : 'min'}
-                </button>
-                <button
-                  disabled={busy}
-                  onClick={() => act('dismiss')}
-                  aria-label={ta ? 'மூடு' : 'Dismiss'}
-                  title={ta ? 'மூடு' : 'Dismiss'}
-                >
-                  <X size={15} />
-                </button>
-              </div>
-            </>
-          )}
-        </section>
+        <BuddySpeech
+          cue={cue}
+          done={done}
+          busy={busy}
+          act={act}
+          speechRef={speech}
+          className={desk && !done ? 'buddy-speech-measure' : ''}
+        />
       )}
     </div>
+  );
+}
+
+export function HydrationBuddyPrompt() {
+  const [cue, setCue] = useState<Cue>();
+  const [busy, setBusy] = useState(false);
+  const submitted = useRef(false);
+  useEffect(() => {
+    const stop = desk?.listen((msg) => {
+      if (msg.type === 'play') {
+        submitted.current = false;
+        setBusy(false);
+        setCue(msg.cue);
+      } else if (msg.type === 'clear') {
+        setCue(undefined);
+      }
+    });
+    desk?.send({ type: 'ready' });
+    return stop;
+  }, []);
+
+  if (!cue) return null;
+  return (
+    <BuddySpeech
+      cue={cue}
+      busy={busy}
+      className="buddy-speech-window"
+      act={(action) => {
+        if (submitted.current) return;
+        submitted.current = true;
+        setBusy(true);
+        desk?.send({ type: 'action', id: cue.id, action });
+      }}
+    />
+  );
+}
+
+function BuddySpeech({
+  cue,
+  busy,
+  done = false,
+  className = '',
+  speechRef,
+  act
+}: {
+  cue: Cue;
+  busy: boolean;
+  done?: boolean;
+  className?: string;
+  speechRef?: Ref<HTMLElement>;
+  act: (action: BuddyAction) => void;
+}) {
+  const { ta } = cue;
+  return (
+    <section
+      ref={speechRef}
+      className={`buddy-speech ${className}`}
+      aria-label={ta ? 'தண்ணீர் நண்பன்' : 'Hydration Buddy'}
+    >
+      <div className="buddy-line" role="status">
+        {done ? <CheckCircle2 /> : <Droplet />}
+        <strong>
+          {cue.preview ? (ta ? 'முன்னோட்டம் · ' : 'Preview · ') : ''}
+          {done
+            ? ta
+              ? 'அருமை! புத்துணர்ச்சியுடன் தொடருங்கள்!'
+              : 'Nice work! Stay refreshed.'
+            : ta
+              ? 'தண்ணீர் குடிக்க வேண்டிய நேரம்'
+              : 'Time to hydrate'}
+        </strong>
+      </div>
+      {!done && (
+        <>
+          <p className="buddy-message">{cue.message}</p>
+          <div className="buddy-actions">
+            <button disabled={busy} onClick={() => act('drink')}>
+              {ta ? 'குடித்தேன்' : 'Drank Water'} · {cue.amount} ml
+            </button>
+            <button disabled={busy} onClick={() => act('snooze')}>
+              <Clock3 size={13} />
+              {ta ? 'ஒத்திவை' : 'Snooze'} {cue.snooze} {ta ? 'நிமி' : 'min'}
+            </button>
+            <button
+              disabled={busy}
+              onClick={() => act('dismiss')}
+              aria-label={ta ? 'மூடு' : 'Dismiss'}
+              title={ta ? 'மூடு' : 'Dismiss'}
+            >
+              <X size={15} />
+            </button>
+          </div>
+        </>
+      )}
+    </section>
   );
 }
 

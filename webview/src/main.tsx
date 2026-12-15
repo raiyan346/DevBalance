@@ -1,5 +1,5 @@
 import { BuddySettings } from './components/mascot/BuddySettings';
-import { HydrationBuddy } from './components/mascot/HydrationBuddy';
+import { HydrationBuddy, HydrationBuddyPrompt } from './components/mascot/HydrationBuddy';
 import { useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BarChart, Bar, Tooltip, ResponsiveContainer, XAxis, YAxis } from 'recharts';
@@ -252,7 +252,9 @@ function App() {
 const root = document.getElementById('root')!;
 createRoot(root).render(
   <ErrorBoundary>
-    {root.dataset.view === 'buddy' || location.hash === '#desktop-buddy' ? (
+    {location.hash === '#desktop-buddy-prompt' ? (
+      <HydrationBuddyPrompt />
+    ) : root.dataset.view === 'buddy' || location.hash === '#desktop-buddy' ? (
       <HydrationBuddy />
     ) : (
       <AppProvider

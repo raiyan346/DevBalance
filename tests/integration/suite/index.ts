@@ -21,11 +21,16 @@ export async function run() {
   await buddy.respond(hidden.id, 'dismiss');
   assert.equal(snapshot().todayHydration.totalMl, before);
   const later = buddy.start(settings);
+  const snoozeStartedAt = Date.now();
   await buddy.respond(later.id, 'snooze');
   assert.equal(snapshot().todayHydration.totalMl, before);
+  const nextHydrationAt = snapshot().nextHydrationAt;
+  const snoozeMs = settings.hydration.snoozeMinutes * 60_000;
   assert.ok(
-    Math.abs(snapshot().nextHydrationAt - Date.now() - settings.hydration.snoozeMinutes * 60000) <
-      5000
+    nextHydrationAt !== null &&
+      nextHydrationAt >= snoozeStartedAt + snoozeMs &&
+      nextHydrationAt <= Date.now() + snoozeMs,
+    `Snooze scheduled ${nextHydrationAt} instead of starting a ${snoozeMs} ms delay at the action time`
   );
   const reminder = buddy.start(settings);
   await Promise.all([buddy.respond(reminder.id, 'drink'), buddy.respond(reminder.id, 'drink')]);

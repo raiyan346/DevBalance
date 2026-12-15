@@ -12,17 +12,20 @@ public class BuddyBounds {
 '@
 [void][BuddyBounds]::SetThreadDpiAwarenessContext([IntPtr](-4))
 $target=[IntPtr]::Zero
+[uint32]$overlayPid=0
+[void][uint32]::TryParse($env:BUDDY_OVERLAY_PID,[ref]$overlayPid)
 while ($true) {
  $handle=[BuddyBounds]::GetForegroundWindow()
  [uint32]$ownerId=0
  [void][BuddyBounds]::GetWindowThreadProcessId($handle,[ref]$ownerId)
  $owner=Get-Process -Id $ownerId -ErrorAction SilentlyContinue
  if ($owner.ProcessName -in @('Code','Code - Insiders')) { $target=$handle }
+ $targetOrPromptIsActive=$target -eq $handle -or ($overlayPid -gt 0 -and $ownerId -eq $overlayPid)
  $rect=New-Object BuddyBounds+Rect
  if ($target -eq [IntPtr]::Zero -or [BuddyBounds]::IsIconic($target) -or ![BuddyBounds]::GetWindowRect($target,[ref]$rect)) { 'minimized' }
  else {
- if ($target -ne $handle) { 'inactive' }
- if ($target -eq $handle -or $env:BUDDY_BACKGROUND -eq '1') { '{0},{1},{2},{3}' -f $rect.L,$rect.T,($rect.R-$rect.L),($rect.B-$rect.T) }
+ if (!$targetOrPromptIsActive) { 'inactive' }
+ if ($targetOrPromptIsActive -or $env:BUDDY_BACKGROUND -eq '1') { '{0},{1},{2},{3}' -f $rect.L,$rect.T,($rect.R-$rect.L),($rect.B-$rect.T) }
  }
  Start-Sleep -Milliseconds 250
 }
