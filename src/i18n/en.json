@@ -155,7 +155,7 @@
     "noEntries": "No water logged yet today. Take a sip to start!",
     "nextReminder": "Next reminder",
     "intervalLabel": "Reminder interval",
-    "goalLabel": "Daily goal (editable example default: 2,000 ml)",
+    "goalLabel": "Daily goal",
     "glassLabel": "Default glass size",
     "snoozeLabel": "Snooze duration",
     "workingHoursNote": "Respects configured working hours"

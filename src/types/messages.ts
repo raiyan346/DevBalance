@@ -28,6 +28,7 @@ export interface DashboardSnapshot {
   customReminders: CustomReminder[];
   upcomingEvents: ScheduledEvent[];
   activeWellnessBreak: ActiveWellnessBreak | null;
+  hydrationSnoozed:boolean;
   nextHydrationAt: number | null;
   nextWellnessAt: Partial<Record<WellnessReminderType, number>>;
   todayStats: {

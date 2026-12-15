@@ -72,6 +72,14 @@ export class HistoryManager {
     };
   }
 
+  async updateWaterGoal(dateKey: string, goalMl: number) {
+    const today = this.history.hydrationByDate[dateKey];
+    if (today && today.goalMl !== goalMl) {
+      today.goalMl = goalMl;
+      await this.persist();
+    }
+  }
+
   async logWater(
     amountMl: number,
     dateKey: string,

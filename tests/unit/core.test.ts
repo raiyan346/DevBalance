@@ -157,3 +157,64 @@ it('plays scheduled Azan on the matching Friday preparation reminder', async () 
     scheduler.dispose();
   }
 });
+it('delivers the due water reminder and snooze exactly once, then restarts from the drink', async () => {
+  const config = createDefaultSettings();
+  config.hydration.intervalMinutes = 1;
+  const history = { logWater: vi.fn().mockResolvedValue({}) } as unknown as HistoryManager;
+  const water = new HydrationService(history, {
+    getState: () => undefined,
+    setState: async () => {}
+  } as unknown as StorageManager);
+  let now = 1000;
+  const due = () => water.getNextReminderTimestamp(config, now)!;
+  const dispatch = vi.fn();
+  const scheduler = new Scheduler(
+    ...([
+      { getSettings: () => config },
+      {
+        buildUpcomingEvents: () => [
+          { id: String(due()), category: 'hydration', triggerAt: due(), priority: 60 }
+        ],
+        isQuietHoursActive: () => false
+      },
+      {
+        hasDelivered: async () => false,
+        markDelivered: async () => {},
+        dispatchEventNotification: dispatch
+      },
+      { getState: () => ({ status: 'idle' }) },
+      water,
+      {},
+      {},
+      { isFocusModeActive: () => false },
+      {},
+      { isOwner: () => true, release: () => {} },
+      { info: () => {} },
+      {},
+      () => now
+    ] as unknown as ConstructorParameters<typeof Scheduler>)
+  );
+  try {
+    await scheduler.reconcile();
+    now = 61001;
+    expect(due()).toBe(61000);
+    await scheduler.reconcile();
+    await scheduler.reconcile();
+    expect(dispatch).toHaveBeenCalledTimes(1);
+    await water.snooze(5, now);
+    now += 300000;
+    expect(due()).toBe(now);
+    await scheduler.reconcile();
+    expect(dispatch).toHaveBeenCalledTimes(2);
+    expect(history.logWater).not.toHaveBeenCalled();
+    now += 8000;
+    await water.logWater(250, config, now);
+    expect(due()).toBe(now + 60000);
+    expect(history.logWater).toHaveBeenCalledTimes(1);
+    now += 2000;
+    config.hydration.intervalMinutes = 17;
+    expect(due()).toBe(now + 17 * 60000);
+  } finally {
+    scheduler.dispose();
+  }
+});

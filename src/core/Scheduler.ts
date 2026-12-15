@@ -73,7 +73,12 @@ export class Scheduler {
     this.queue.setEvents(candidateEvents);
 
     const overdue = this.queue.drainDueEvents(nowMs);
-    if (overdue.length > 0 && this.coordinator.isOwner()) {
+    if (!this.coordinator.isOwner() && overdue.some((e) => e.category === 'hydration')) {
+      this.hydrationService.markTriggered(nowMs);
+      this.queue.setEvents(
+        this.reminderManager.buildUpcomingEvents(settings, nowMs).filter((e) => e.triggerAt > nowMs)
+      );
+    } else if (overdue.length > 0 && this.coordinator.isOwner()) {
       await this.handleDueEvents(overdue, nowMs, isRecoveryCheck);
       // Rebuild queue after advancing triggered recurring items
       this.queue.setEvents(this.reminderManager.buildUpcomingEvents(settings, nowMs));
@@ -221,6 +226,7 @@ export class Scheduler {
 
     for (const evt of timely) {
       if (await this.notifications.hasDelivered(evt.id, nowMs)) {
+        if (evt.category === 'hydration') this.hydrationService.markTriggered(nowMs);
         continue;
       }
       await this.notifications.markDelivered(evt.id, nowMs);

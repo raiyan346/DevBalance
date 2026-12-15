@@ -373,7 +373,7 @@ export class SettingsManager {
       for (const mapping of CONFIG_KEY_MAP) {
         const desired = mapping.read(settings);
         const inspected = cfg.inspect<unknown>(mapping.vsCodeKey);
-        if (inspected?.globalValue !== desired) {
+        if ((inspected?.globalValue ?? inspected?.defaultValue) !== desired) {
           await cfg.update(mapping.vsCodeKey, desired, vscode.ConfigurationTarget.Global);
         }
       }

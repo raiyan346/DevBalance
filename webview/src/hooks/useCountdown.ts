@@ -20,7 +20,7 @@ export function useLiveNow(paused: boolean, intervalMs = 1000): number {
 }
 
 export function formatCountdownHMS(targetMs: number, nowMs: number): string {
-  const diff = Math.max(0, Math.floor((targetMs - nowMs) / 1000));
+  const diff = Math.max(0, Math.ceil((targetMs - nowMs) / 1000));
   const h = Math.floor(diff / 3600);
   const m = Math.floor((diff % 3600) / 60);
   const s = diff % 60;

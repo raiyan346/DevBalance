@@ -1,3 +1,4 @@
+import { NumberSetting } from '../components/NumberSetting';
 import React, { useState } from 'react';
 import { Clock, Droplets, Pencil, RotateCcw, Trash2 } from 'lucide-react';
 import { WaterWave } from '../components/WaterWave';
@@ -42,7 +43,8 @@ export const HydrationPage: React.FC = () => {
             <div className="text-[11px] text-sky-300 inline-flex items-center gap-1">
               <Clock className="w-3 h-3" />
               <span>
-                {t('hydration.nextReminder')}: {formatCountdownHMS(nextHydrationAt, now)}
+                {snapshot.hydrationSnoozed ? t('common.snooze') : t('hydration.nextReminder')}:{' '}
+                {formatCountdownHMS(nextHydrationAt, now)}
               </span>
             </div>
           )}
@@ -66,7 +68,10 @@ export const HydrationPage: React.FC = () => {
         </div>
 
         {/* Custom amount + Undo + Snooze */}
-        <form onSubmit={handleCustomSubmit} className="flex items-center gap-1.5 w-full max-w-xs">
+        <form
+          onSubmit={handleCustomSubmit}
+          className="flex flex-wrap items-center gap-1.5 w-full max-w-xs"
+        >
           <input
             type="number"
             min={10}
@@ -74,7 +79,7 @@ export const HydrationPage: React.FC = () => {
             value={customMl}
             onChange={(e) => setCustomMl(e.target.value)}
             aria-label={t('hydration.customAmount')}
-            className="db-input text-center"
+            className="db-input text-center min-w-0 flex-1 basis-16"
           />
           <button type="submit" className="db-btn-primary shrink-0">
             {t('common.add')}
@@ -90,10 +95,11 @@ export const HydrationPage: React.FC = () => {
           </button>
           <button
             type="button"
+            disabled={!settings.hydration.enabled || settings.general.remindersPaused}
             onClick={() => send({ type: 'snoozeHydration' })}
             className="db-btn-secondary shrink-0 text-[11px]"
           >
-            {t('common.snooze')}
+            {t('common.snooze')} {settings.hydration.snoozeMinutes} min
           </button>
         </form>
       </div>
@@ -119,88 +125,28 @@ export const HydrationPage: React.FC = () => {
         </div>
 
         <div className="grid grid-cols-2 gap-2 text-[11px]">
-          <label className="space-y-1">
-            <span className="opacity-75">{t('hydration.intervalLabel')} (min)</span>
-            <input
-              type="number"
-              min={5}
-              max={360}
-              value={settings.hydration.intervalMinutes}
-              onChange={(e) =>
-                send({
-                  type: 'updateSettings',
-                  patch: {
-                    hydration: {
-                      intervalMinutes: Math.max(5, Math.min(360, Number(e.target.value) || 30))
-                    }
-                  }
-                })
-              }
-              className="db-input"
-            />
-          </label>
-          <label className="space-y-1">
-            <span className="opacity-75">{t('hydration.goalLabel')}</span>
-            <input
-              type="number"
-              min={250}
-              max={10000}
-              step={50}
-              value={settings.hydration.dailyGoalMl}
-              onChange={(e) =>
-                send({
-                  type: 'updateSettings',
-                  patch: {
-                    hydration: {
-                      dailyGoalMl: Math.max(250, Math.min(10000, Number(e.target.value) || 2000))
-                    }
-                  }
-                })
-              }
-              className="db-input"
-            />
-          </label>
-          <label className="space-y-1">
-            <span className="opacity-75">{t('hydration.glassLabel')} (ml)</span>
-            <input
-              type="number"
-              min={50}
-              max={2000}
-              step={25}
-              value={settings.hydration.defaultGlassMl}
-              onChange={(e) =>
-                send({
-                  type: 'updateSettings',
-                  patch: {
-                    hydration: {
-                      defaultGlassMl: Math.max(50, Math.min(2000, Number(e.target.value) || 250))
-                    }
-                  }
-                })
-              }
-              className="db-input"
-            />
-          </label>
-          <label className="space-y-1">
-            <span className="opacity-75">{t('hydration.snoozeLabel')} (min)</span>
-            <input
-              type="number"
-              min={1}
-              max={120}
-              value={settings.hydration.snoozeMinutes}
-              onChange={(e) =>
-                send({
-                  type: 'updateSettings',
-                  patch: {
-                    hydration: {
-                      snoozeMinutes: Math.max(1, Math.min(120, Number(e.target.value) || 5))
-                    }
-                  }
-                })
-              }
-              className="db-input"
-            />
-          </label>
+          {(
+            [
+              ['intervalMinutes', 'intervalLabel', 'min', 1, 360],
+              ['dailyGoalMl', 'goalLabel', 'ml', 250, 10000],
+              ['defaultGlassMl', 'glassLabel', 'ml', 50, 2000],
+              ['snoozeMinutes', 'snoozeLabel', 'min', 1, 120]
+            ] as const
+          ).map(([key, label, unit, min, max]) => (
+            <label key={key} className="space-y-1 min-w-0">
+              <span className="opacity-75">
+                {t('hydration.' + label)} ({unit})
+              </span>
+              <NumberSetting
+                key={settings.hydration[key]}
+                value={settings.hydration[key]}
+                min={min}
+                max={max}
+                list={key === 'intervalMinutes' ? 'intervals' : undefined}
+                save={(n) => send({ type: 'updateSettings', patch: { hydration: { [key]: n } } })}
+              />
+            </label>
+          ))}
         </div>
 
         <label className="inline-flex items-center gap-2 text-[11px] cursor-pointer">
@@ -249,8 +195,8 @@ export const HydrationPage: React.FC = () => {
                         const val = Math.round(Number(editValue));
                         if (val >= 10 && val <= 5000) {
                           send({ type: 'editWaterEntry', entryId: entry.id, amountMl: val });
+                          setEditingId(null);
                         }
-                        setEditingId(null);
                       }}
                       className="db-btn-primary py-0.5 px-2 text-[10px]"
                     >

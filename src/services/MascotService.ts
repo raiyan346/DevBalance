@@ -148,6 +148,14 @@ export class MascotService implements vscode.WebviewViewProvider {
       delivery.fallback();
     }
   }
+  clearReminder() {
+    const cue = this.session.current;
+    if (!cue) return;
+    this.session.current = undefined;
+    if (this.pending?.id === cue.id) this.pending = undefined;
+    if (this.desktopDelivery?.cue.id === cue.id) this.finishDesktopDelivery();
+    this.send({ type: 'result', id: cue.id, action: 'dismiss' });
+  }
   preview() {
     this.start(this.settings(), true);
   }
@@ -184,6 +192,8 @@ export class MascotService implements vscode.WebviewViewProvider {
                 : 'Hydration Buddy could not reach the VS Code window. Bring VS Code to the foreground and try Preview again.'
             );
           }
+          if (!preview && settings.enabled && (settings.autoReveal || this.visible))
+            this.reveal(cue.id);
           notify?.(cue);
         }
       };

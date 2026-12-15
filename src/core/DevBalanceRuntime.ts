@@ -295,6 +295,7 @@ export class DevBalanceRuntime implements vscode.Disposable {
       upcomingEvents,
       activeWellnessBreak,
       nextHydrationAt,
+      hydrationSnoozed: this.hydrationService.isSnoozed,
       nextWellnessAt,
       todayStats: {
         focusMinutes: todayPoint?.focusMinutes ?? 0,
@@ -312,6 +313,7 @@ export class DevBalanceRuntime implements vscode.Disposable {
 
   async logWater(amountMl: number, note?: string): Promise<void> {
     const settings = this.settingsManager.getSettings();
+    this.buddy.clearReminder();
     await this.hydrationService.logWater(amountMl, settings, Date.now(), note);
     await this.scheduler.reconcile();
     this.emitSnapshot();
@@ -473,6 +475,7 @@ export class DevBalanceRuntime implements vscode.Disposable {
           this.emitSnapshot();
           break;
         case 'snoozeHydration':
+          this.buddy.clearReminder();
           await this.hydrationService.snooze(
             msg.minutes ?? this.settingsManager.getSettings().hydration.snoozeMinutes
           );
@@ -731,6 +734,10 @@ export class DevBalanceRuntime implements vscode.Disposable {
 
   private async handleSettingsUpdated(next: DevBalanceSettings): Promise<void> {
     this.prayerService.invalidateCache();
+    await this.historyManager.updateWaterGoal(
+      this.hydrationService.getTodayDateKey(next),
+      next.hydration.dailyGoalMl
+    );
     await this.audioService.handleSettingsChanged(next);
     await this.scheduler.reconcile();
     this.emitSnapshot();

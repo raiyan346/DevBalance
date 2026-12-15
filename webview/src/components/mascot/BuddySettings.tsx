@@ -1,3 +1,4 @@
+import { NumberSetting } from '../NumberSetting';
 import { useApp } from '../../context/AppContext';
 import { buddyDefaults } from '../../../../src/types/mascot';
 export function BuddySettings({
@@ -26,7 +27,7 @@ export function BuddySettings({
       'intervalMinutes',
       label('Reminder (min)', 'இடைவெளி (நிமி)'),
       hydration.intervalMinutes,
-      5,
+      1,
       360
     ],
     ['defaultGlassMl', label('Glass (ml)', 'அளவு (மிலி)'), hydration.defaultGlassMl, 50, 2000],
@@ -75,23 +76,14 @@ export function BuddySettings({
           .map(([k, title, value, min, max, step]) => (
             <label key={k}>
               {title}
-              <input
-                className="db-input"
+              <NumberSetting
                 key={value}
-                type="number"
+                value={value}
                 min={min}
                 max={max}
-                step={step ?? 1}
-                defaultValue={value}
+                step={step}
                 list={k === 'intervalMinutes' ? 'intervals' : undefined}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') e.currentTarget.blur();
-                }}
-                onBlur={(e) => {
-                  const input = e.target;
-                  if (input.value && input.checkValidity()) update(k, input.valueAsNumber);
-                  else input.value = String(value);
-                }}
+                save={(n) => update(k, n)}
               />
             </label>
           ))}

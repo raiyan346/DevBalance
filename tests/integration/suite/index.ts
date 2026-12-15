@@ -33,8 +33,15 @@ export async function run() {
     `Snooze scheduled ${nextHydrationAt} instead of starting a ${snoozeMs} ms delay at the action time`
   );
   const reminder = buddy.start(settings);
+  const drankAt = Date.now();
   await Promise.all([buddy.respond(reminder.id, 'drink'), buddy.respond(reminder.id, 'drink')]);
   assert.equal(snapshot().todayHydration.totalMl, before + settings.hydration.defaultGlassMl);
+  const fullInterval = settings.hydration.intervalMinutes * 60000;
+  assert.equal(snapshot().hydrationSnoozed, false);
+  assert.ok(
+    snapshot().nextHydrationAt >= drankAt + fullInterval &&
+      snapshot().nextHydrationAt <= Date.now() + fullInterval
+  );
   await runtime.handleWebviewMessage({ type: 'undoLastWater' });
   assert.equal(snapshot().todayHydration.totalMl, before);
   await runtime.handleWebviewMessage({ type: 'logWater', amountMl: 250 });

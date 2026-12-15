@@ -5,6 +5,10 @@ import type { DailyHydrationRecord, DevBalanceSettings } from '../types';
 import { getDateKeyInZone, isTimeInWindow } from '../utils/time';
 
 export class HydrationService {
+  private interval?: number;
+  get isSnoozed() {
+    return this.snoozeUntil !== null;
+  }
   private lastReminderAt: number | null = null;
   private snoozeUntil: number | null = null;
 
@@ -13,7 +17,11 @@ export class HydrationService {
     private readonly storage: StorageManager
   ) {
     const savedSnooze = this.storage.getState<number>(STORAGE_KEYS.HYDRATION_SNOOZE_UNTIL);
-    if (typeof savedSnooze === 'number' && Number.isFinite(savedSnooze)) {
+    if (
+      typeof savedSnooze === 'number' &&
+      Number.isFinite(savedSnooze) &&
+      savedSnooze > Date.now()
+    ) {
       this.snoozeUntil = savedSnooze;
     }
   }
@@ -43,6 +51,7 @@ export class HydrationService {
     );
     // Reset interval timer cleanly from the logged moment and clear any active snooze
     this.lastReminderAt = nowMs;
+    this.interval = settings.hydration.intervalMinutes;
     await this.clearSnooze();
     return updated;
   }
@@ -83,19 +92,17 @@ export class HydrationService {
 
   getNextReminderTimestamp(settings: DevBalanceSettings, nowMs = Date.now()): number | null {
     if (!settings.hydration.enabled || settings.general.remindersPaused) {
+      this.interval = undefined;
       return null;
     }
-
-    if (this.snoozeUntil && this.snoozeUntil > nowMs) {
-      return this.snoozeUntil;
-    }
-
-    const base = (this.lastReminderAt ??= nowMs);
-    let candidate = base + settings.hydration.intervalMinutes * 60_000;
-    if (candidate <= nowMs) {
+    const minutes = settings.hydration.intervalMinutes;
+    if (this.interval !== minutes) {
+      this.interval = minutes;
       this.lastReminderAt = nowMs;
-      candidate = nowMs + settings.hydration.intervalMinutes * 60_000;
     }
+    // Only the scheduler consumes a due deadline. Reading a snapshot must never skip it.
+    if (this.snoozeUntil !== null) return this.snoozeUntil;
+    const candidate = (this.lastReminderAt ?? nowMs) + minutes * 60_000;
 
     // If working hours are enabled and respected, ensure candidate falls inside working hours
     if (settings.hydration.respectWorkingHours && settings.notifications.workingHoursEnabled) {
