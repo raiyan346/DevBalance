@@ -69,7 +69,8 @@ export class AudioService {
     const defaultPath = this.getDefaultAudioPath();
     const defaultInspection = await inspectAudioFile(defaultPath);
     const hasCustom = Boolean(audioSettings.customFilePath);
-    const targetPath = hasCustom && audioSettings.customFilePath ? audioSettings.customFilePath : defaultPath;
+    const targetPath =
+      hasCustom && audioSettings.customFilePath ? audioSettings.customFilePath : defaultPath;
 
     const inspection =
       targetPath === defaultPath ? defaultInspection : await inspectAudioFile(targetPath);
@@ -84,7 +85,7 @@ export class AudioService {
       filePath: hasCustom && inspection.valid ? targetPath : defaultPath,
       durationSeconds: inspection.valid ? inspection.durationSeconds : null,
       isDefaultAssetMissing: !defaultInspection.valid,
-      lastError: inspection.valid ? null : inspection.error ?? 'Audio asset unavailable'
+      lastError: inspection.valid ? null : (inspection.error ?? 'Audio asset unavailable')
     };
 
     if (!defaultInspection.valid) {
@@ -133,12 +134,16 @@ export class AudioService {
 
     this.markEventPlayed(options.eventId);
     const ok = await this.startPlayback(settings.audio, prayer, true);
-    return ok ? { played: true } : { played: false, reason: this.state.lastError ?? 'Playback failed' };
+    return ok
+      ? { played: true }
+      : { played: false, reason: this.state.lastError ?? 'Playback failed' };
   }
 
   async preview(settings: DevBalanceSettings): Promise<{ ok: boolean; error?: string }> {
     const ok = await this.startPlayback(settings.audio, 'preview', false);
-    return ok ? { ok: true } : { ok: false, error: this.state.lastError ?? 'Audio playback failed' };
+    return ok
+      ? { ok: true }
+      : { ok: false, error: this.state.lastError ?? 'Audio playback failed' };
   }
 
   async stop(): Promise<void> {
@@ -222,7 +227,8 @@ export class AudioService {
     const availability = await this.adapter.isAvailable();
     if (!availability.available) {
       const errMsg =
-        availability.reason ?? `Audio playback unavailable on platform ${this.adapter.platformName}`;
+        availability.reason ??
+        `Audio playback unavailable on platform ${this.adapter.platformName}`;
       this.state = {
         ...this.state,
         status: 'error',
@@ -234,11 +240,15 @@ export class AudioService {
       return false;
     }
 
+    let pendingHandle: AudioPlaybackHandle | null = null;
     try {
       const volume01 = Math.max(0, Math.min(1, audioSettings.volume / 100));
       const handle = await this.adapter.play(targetPath, volume01);
+      pendingHandle = handle;
       this.activeHandle = handle;
       this.isAutomaticPlayback = automatic;
+      if (handle.ready) await handle.ready;
+      if (this.activeHandle !== handle) return false;
       this.state = {
         ...this.state,
         status: 'playing',
@@ -267,6 +277,7 @@ export class AudioService {
 
       return true;
     } catch (err) {
+      if (pendingHandle && this.activeHandle !== pendingHandle) return false;
       const msg = err instanceof Error ? err.message : String(err);
       this.activeHandle = null;
       this.isAutomaticPlayback = false;

@@ -1,8 +1,10 @@
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { createDefaultSettings } from '../../src/config/defaults';
 import { PrayerService } from '../../src/services/PrayerService';
 import { FridayService } from '../../src/services/FridayService';
 import { EventQueue } from '../../src/core/EventQueue';
+import { Scheduler } from '../../src/core/Scheduler';
+import type { ScheduledEvent } from '../../src/types';
 import { DevBalanceSettingsSchema, WebviewMessageSchema } from '../../src/validation/schemas';
 import type { HistoryManager } from '../../src/storage/HistoryManager';
 import type { Logger } from '../../src/utils/logger';
@@ -94,4 +96,64 @@ it.each(['disabled', 'prayer', 'quiet', 'focus'])('blocks automatic audio: %s', 
   });
   expect(result.played).toBe(false);
   expect(audio.getState().status).toBe('idle');
+});
+
+it('plays scheduled Azan on the matching Friday preparation reminder', async () => {
+  const settings = createDefaultSettings();
+  settings.audio.enabled = true;
+  const now = Date.parse('2026-12-18T07:15:00Z');
+  const event: ScheduledEvent = {
+    id: 'jumuahPrep:2026-12-18:15',
+    category: 'jumuahPrep',
+    title: 'Jumuah',
+    body: 'Jumuah starts in 15 minutes',
+    triggerAt: now,
+    priority: 82,
+    isEssential: true,
+    payload: { prayer: 'jumuah', isAudioEligible: true, isAdvance: true }
+  };
+  let delivered = false;
+  const playPrayerAzan = vi.fn().mockResolvedValue({ played: true });
+  const dispatchEventNotification = vi.fn().mockResolvedValue(undefined);
+  const handlers = {};
+  const scheduler = new Scheduler(
+    ...([
+      { getSettings: () => settings },
+      {
+        buildUpcomingEvents: () => (delivered ? [] : [event]),
+        isQuietHoursActive: () => false
+      },
+      {
+        hasDelivered: async () => delivered,
+        markDelivered: async () => {
+          delivered = true;
+        },
+        dispatchEventNotification
+      },
+      { playPrayerAzan },
+      {},
+      {},
+      {},
+      { isFocusModeActive: () => false },
+      {},
+      { isOwner: () => true, release: () => {} },
+      { info: () => {} },
+      handlers,
+      () => now
+    ] as unknown as ConstructorParameters<typeof Scheduler>)
+  );
+  try {
+    await scheduler.reconcile();
+    await scheduler.reconcile();
+    expect(playPrayerAzan).toHaveBeenCalledTimes(1);
+    expect(playPrayerAzan).toHaveBeenCalledWith('jumuah', settings, {
+      eventId: 'azan:2026-12-18:jumuah',
+      isQuietHours: false,
+      isFocusMode: false
+    });
+    expect(dispatchEventNotification).toHaveBeenCalledTimes(1);
+    expect(dispatchEventNotification).toHaveBeenCalledWith(event, settings, true, handlers);
+  } finally {
+    scheduler.dispose();
+  }
 });

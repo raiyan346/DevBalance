@@ -2,7 +2,7 @@
   "name": "devbalance",
   "displayName": "DevBalance",
   "description": "Code. Hydrate. Pray. Repeat. Intelligent hydration reminders, offline Salah & Jumu'ah scheduling, custom Azan audio, Pomodoro focus timer, wellness breaks, and analytics.",
-  "version": "1.0.0",
+  "version": "1.0.2",
   "publisher": "devbalance",
   "license": "MIT",
   "icon": "assets/icon.png",
@@ -400,7 +400,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:integration": "npm run build && tsc -p tsconfig.integration.json && node out-test/tests/integration/runTest.js",
-    "package": "vsce package --no-dependencies -o devbalance-1.0.0.vsix"
+    "package": "node scripts/package.mjs"
   },
   "dependencies": {
     "adhan": "^4.4.3",

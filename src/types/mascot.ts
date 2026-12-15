@@ -10,7 +10,7 @@ export const buddyDefaults = {
   reducedMotion: false,
   random: false,
   message: '',
-  mode: 'panel' as 'panel' | 'desktop',
+  mode: 'desktop' as 'panel' | 'desktop',
   hideInactive: true
 };
 export type BuddySettings = typeof buddyDefaults;

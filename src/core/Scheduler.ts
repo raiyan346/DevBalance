@@ -88,8 +88,7 @@ export class Scheduler {
     return this.queue
       .listAll()
       .filter(
-        (e) =>
-          e.category !== 'midnightRollover' && !e.payload?.audioOnly && e.triggerAt >= nowMs
+        (e) => e.category !== 'midnightRollover' && !e.payload?.audioOnly && e.triggerAt >= nowMs
       )
       .slice(0, limit);
   }
@@ -232,7 +231,10 @@ export class Scheduler {
 
       let audioStarted = false;
       if (
-        (evt.category === 'salah' || evt.category === 'jumuah' || evt.category === 'salahAdvance') &&
+        (evt.category === 'salah' ||
+          evt.category === 'jumuah' ||
+          evt.category === 'salahAdvance' ||
+          evt.category === 'jumuahPrep') &&
         evt.payload?.prayer &&
         evt.payload.isAudioEligible
       ) {
@@ -243,6 +245,12 @@ export class Scheduler {
           isFocusMode
         });
         audioStarted = audioResult.played;
+        if (!audioStarted && audioResult.reason) {
+          this.logger.info('Scheduled Azan did not play', {
+            prayer: evt.payload.prayer,
+            reason: audioResult.reason
+          });
+        }
       }
 
       // Suppress non-essential notifications during quiet hours

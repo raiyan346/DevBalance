@@ -9,6 +9,7 @@ export function BuddySettings({
   if (!snapshot) return null;
   const { buddy, hydration, general } = snapshot.settings;
   const { desktopBuddyStatus } = snapshot;
+  const display = desktopBuddyStatus === 'unavailable' ? 'panel' : buddy.mode;
   const ta = general.language === 'ta';
   const label = (en: string, tamil: string) => (ta ? tamil : en);
   function update(key: string, value: string | number | boolean) {
@@ -58,7 +59,7 @@ export function BuddySettings({
           ['sound', 'Buddy chime', 'ஒலி'],
           ['reducedMotion', 'Reduce motion', 'அசைவைக் குறை'],
           ['random', 'Random messages', 'சீரற்ற செய்திகள்'],
-          buddy.mode === 'desktop'
+          display === 'desktop'
             ? (['hideInactive', 'Hide when VS Code is inactive', 'செயலற்றபோது மறை'] as const)
             : (['autoReveal', 'Reveal panel automatically', 'தானாகக் காட்டு'] as const)
         ] as const
@@ -115,36 +116,17 @@ export function BuddySettings({
         {label('Display', 'காட்சி')}
         <select
           className="db-input"
-          value={buddy.mode}
+          value={display}
           onChange={(e) => update('mode', e.target.value)}
         >
           <option value="panel">{label('Native panel', 'கீழ் பலகை')}</option>
-          <option value="desktop">
+          <option value="desktop" disabled={desktopBuddyStatus === 'unavailable'}>
             {label('VS Code window (Windows)', 'VS Code சாளரம் (Windows)')}
           </option>
         </select>
       </label>
-      {buddy.mode === 'desktop' && (
-        <div className="space-y-2">
-          {desktopBuddyStatus === 'unavailable' ? (
-            <p>
-              {label('The window overlay requires local Windows.', 'சாளரக் காட்சிக்கு Windows தேவை.')}
-            </p>
-          ) : (
-            <button
-              type="button"
-              className="db-btn-secondary"
-              disabled={!buddy.enabled || desktopBuddyStatus !== 'disconnected'}
-              onClick={() => send({ type: 'connectBuddy' })}
-            >
-              {desktopBuddyStatus === 'connected'
-                ? label('Desktop Buddy connected', 'டெஸ்க்டாப் நண்பன் இணைக்கப்பட்டது')
-                : desktopBuddyStatus === 'connecting'
-                  ? label('Connecting…', 'இணைக்கிறது…')
-                  : label('Connect Desktop Buddy', 'டெஸ்க்டாப் நண்பனை இணை')}
-            </button>
-          )}
-        </div>
+      {display === 'desktop' && desktopBuddyStatus === 'connecting' && (
+        <p role="status">{label('Starting the Windows overlay…', 'சாளரக் காட்சி தொடங்குகிறது…')}</p>
       )}
       <label className="block">
         {label('Custom message (overrides random)', 'தனிப்பயன் செய்தி')}

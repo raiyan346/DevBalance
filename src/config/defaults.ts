@@ -3,7 +3,7 @@ import type { DevBalanceSettings } from '../types';
 
 export function createDefaultSettings(): DevBalanceSettings {
   return {
-    version: 1,
+    version: 2,
     general: {
       language: 'en',
       timeFormat: '12h',

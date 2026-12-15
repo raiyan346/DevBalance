@@ -42,4 +42,17 @@ export async function run() {
   assert.equal(snapshot().pomodoro.isPaused, true);
   await runtime.handleWebviewMessage({ type: 'pomodoroAction', action: 'reset' });
   assert.equal(snapshot().pomodoro.isRunning, false);
+  if (snapshot().desktopBuddyStatus !== 'unavailable') {
+    await runtime.handleWebviewMessage({
+      type: 'updateSettings',
+      patch: { buddy: { mode: 'desktop', enabled: true } }
+    });
+    await runtime.handleWebviewMessage({ type: 'previewBuddy' });
+    const deadline = Date.now() + 15_000;
+    while (snapshot().desktopBuddyStatus === 'connecting' && Date.now() < deadline) {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+    assert.equal(snapshot().desktopBuddyStatus, 'connected');
+    assert.equal(snapshot().todayHydration.totalMl, before);
+  }
 }

@@ -1,7 +1,8 @@
 import * as vscode from 'vscode';
 import { randomUUID } from 'node:crypto';
-import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
+import { spawn, type ChildProcess } from 'node:child_process';
 import { existsSync } from 'node:fs';
+import { createServer, type Server, type Socket } from 'node:net';
 import { createInterface } from 'node:readline';
 import path from 'node:path';
 import { z } from 'zod';
@@ -20,8 +21,27 @@ const reply = z.object({
   id: z.string().uuid(),
   action: z.enum(['drink', 'dismiss', 'snooze'])
 });
-const electronPath = (folder: string) =>
-  path.join(folder, 'node_modules/electron/dist/electron.exe');
+function findDesktopApp(extensionPath: string) {
+  if (process.platform !== 'win32' || vscode.env.remoteName) return;
+  const bundled = path.join(extensionPath, 'dist', 'desktop');
+  const source = path.join(extensionPath, 'desktop');
+  return [
+    { folder: bundled, executable: path.join(bundled, 'electron', 'electron.exe') },
+    {
+      folder: source,
+      executable: path.join(source, 'node_modules', 'electron', 'dist', 'electron.exe')
+    }
+  ].find(
+    ({ folder, executable }) => existsSync(executable) && existsSync(path.join(folder, 'main.cjs'))
+  );
+}
+
+interface DesktopConnection {
+  server: Server;
+  startup: NodeJS.Timeout;
+  child?: ChildProcess;
+  socket?: Socket;
+}
 
 export class MascotService implements vscode.WebviewViewProvider {
   private readonly session = new BuddySession();
@@ -29,9 +49,10 @@ export class MascotService implements vscode.WebviewViewProvider {
   private view?: vscode.WebviewView;
   private pending?: Cue;
   private ready = false;
-  private desktop?: ChildProcessWithoutNullStreams;
+  private desktop?: DesktopConnection;
+  private readonly desktopApp: ReturnType<typeof findDesktopApp>;
   private connected = false;
-  private desktopDelivery?: { id: string; timer: NodeJS.Timeout; fallback: () => void };
+  private desktopDelivery?: { cue: Cue; timer?: NodeJS.Timeout; fallback: () => void };
   private readonly subscriptions: vscode.Disposable[] = [];
   constructor(
     private context: vscode.ExtensionContext,
@@ -39,19 +60,22 @@ export class MascotService implements vscode.WebviewViewProvider {
     private perform: (action: BuddyAction, cue: Cue) => Promise<void>,
     private onDesktopStateChange: () => void
   ) {
+    this.desktopApp = findDesktopApp(context.extensionPath);
     this.subscriptions.push(
       vscode.window.registerWebviewViewProvider('devbalance.buddy', this, {
         webviewOptions: { retainContextWhenHidden: true }
       }),
       vscode.commands.registerCommand('devbalance.previewBuddy', () => this.preview()),
-      vscode.commands.registerCommand('devbalance.connectBuddy', () => this.connect())
+      vscode.commands.registerCommand('devbalance.connectBuddy', () => {
+        this.launchDesktop();
+      })
     );
   }
   get visible() {
     return !!this.view?.visible;
   }
   get desktopStatus(): DesktopBuddyStatus {
-    if (process.platform !== 'win32' || vscode.env.remoteName) return 'unavailable';
+    if (!this.desktopApp) return 'unavailable';
     if (this.connected) return 'connected';
     return this.desktop ? 'connecting' : 'disconnected';
   }
@@ -61,7 +85,7 @@ export class MascotService implements vscode.WebviewViewProvider {
       this.session.current = undefined;
     }
     if (s.buddy.mode !== 'desktop' || !s.buddy.enabled) {
-      this.finishDesktopDelivery(true);
+      this.finishDesktopDelivery(this.desktopDelivery?.cue.preview === false);
       this.disconnect();
     }
     if (!s.buddy.enabled || s.general.remindersPaused || !s.hydration.enabled) {
@@ -112,7 +136,7 @@ export class MascotService implements vscode.WebviewViewProvider {
     this.writeDesktop(msg);
   }
   private writeDesktop(msg: object) {
-    if (this.connected) this.desktop?.stdin.write(JSON.stringify(msg) + '\n');
+    if (this.connected) this.desktop?.socket?.write(JSON.stringify(msg) + '\n');
   }
   private finishDesktopDelivery(fallback = false) {
     const delivery = this.desktopDelivery;
@@ -120,7 +144,7 @@ export class MascotService implements vscode.WebviewViewProvider {
     this.desktopDelivery = undefined;
     clearTimeout(delivery.timer);
     if (fallback) {
-      this.writeDesktop({ type: 'clear', id: delivery.id });
+      this.writeDesktop({ type: 'clear', id: delivery.cue.id });
       delivery.fallback();
     }
   }
@@ -148,19 +172,22 @@ export class MascotService implements vscode.WebviewViewProvider {
       this.pending = undefined;
     }
     (preview ? this.samples : this.session).current = cue;
-    if ((preview || settings.enabled) && settings.mode === 'desktop' && this.connected) {
-      this.finishDesktopDelivery(true);
-      if (notify) {
-        this.desktopDelivery = {
-          id: cue.id,
-          timer: setTimeout(
-            () => this.finishDesktopDelivery(true),
-            (settings.walkSeconds / settings.speed + 5) * 1000
-          ),
-          fallback: () => notify(cue)
-        };
-      }
-      this.writeDesktop({ type: 'play', cue });
+    if ((preview || settings.enabled) && settings.mode === 'desktop' && this.launchDesktop()) {
+      this.finishDesktopDelivery(this.desktopDelivery?.cue.preview === false);
+      this.desktopDelivery = {
+        cue,
+        fallback: () => {
+          if (preview) {
+            void vscode.window.showInformationMessage(
+              ta
+                ? 'VS Code சாளரத்தைச் செயல்படுத்தி மீண்டும் முன்னோட்டத்தைத் தேர்ந்தெடுக்கவும்.'
+                : 'Hydration Buddy could not reach the VS Code window. Bring VS Code to the foreground and try Preview again.'
+            );
+          }
+          notify?.(cue);
+        }
+      };
+      this.playDesktopCue();
     } else {
       if (preview || (settings.enabled && (settings.autoReveal || this.visible)))
         this.reveal(cue.id);
@@ -179,7 +206,7 @@ export class MascotService implements vscode.WebviewViewProvider {
   async respond(id: string, action: BuddyAction) {
     const cue = this.session.claim(id) ?? this.samples.claim(id);
     if (!cue) return;
-    if (this.desktopDelivery?.id === id) this.finishDesktopDelivery();
+    if (this.desktopDelivery?.cue.id === id) this.finishDesktopDelivery();
     if (this.pending?.id === id) this.pending = undefined;
     try {
       if (!cue.preview) await this.perform(action, cue);
@@ -189,96 +216,100 @@ export class MascotService implements vscode.WebviewViewProvider {
       void vscode.window.showErrorMessage('Hydration Buddy: ' + String(error));
     }
   }
-  private async connect() {
-    if (this.desktopStatus === 'unavailable') {
-      void vscode.window.showInformationMessage(
-        'Desktop Buddy requires local Windows. Using the native panel.'
-      );
-      return;
-    }
-    if (this.desktop) return;
-    const local = path.join(this.context.extensionPath, 'desktop');
-    const folder = existsSync(electronPath(local))
-      ? local
-      : (
-          await vscode.window.showOpenDialog({
-            canSelectFolders: true,
-            canSelectFiles: false,
-            canSelectMany: false,
-            openLabel: 'Choose DevBalance desktop folder'
-          })
-        )?.[0]?.fsPath;
-    if (!folder) return;
-    if (!existsSync(electronPath(folder)) || !existsSync(path.join(folder, 'main.cjs'))) {
-      void vscode.window.showErrorMessage(
-        'Desktop Buddy could not find Electron. Run npm ci --prefix desktop in the DevBalance source folder, then connect again.'
-      );
-      return;
-    }
-    if (
-      (await vscode.window.showWarningMessage(
-        'Run Electron and the desktop companion from ' +
-          folder +
-          '? Only run code you trust. It reads foreground window bounds for positioning.',
-        { modal: true },
-        'Launch'
-      )) !== 'Launch'
-    )
-      return;
-    if (this.desktop) return;
-    const env = { ...process.env };
-    delete env.ELECTRON_RUN_AS_NODE;
-    const child = spawn(
-      electronPath(folder),
-      [folder, path.join(this.context.extensionPath, 'dist/webview/index.html')],
-      { windowsHide: true, env }
+  private playDesktopCue() {
+    const delivery = this.desktopDelivery;
+    if (!this.connected || !delivery || delivery.timer) return;
+    const { cue } = delivery;
+    delivery.timer = setTimeout(
+      () => this.finishDesktopDelivery(true),
+      (cue.settings.walkSeconds / cue.settings.speed + 5) * 1000
     );
-    this.desktop = child;
-    this.onDesktopStateChange();
-    child.stderr.resume();
-    const reader = createInterface({ input: child.stdout });
-    reader.on('line', (line) => {
-      if (child !== this.desktop) return;
-      if (line === 'ready') {
-        clearTimeout(startup);
-        this.connected = true;
-        this.onDesktopStateChange();
-        return;
-      }
-      try {
-        const msg = JSON.parse(line);
-        if (msg?.type === 'notified' && msg.id === this.desktopDelivery?.id) {
-          this.finishDesktopDelivery();
-        } else {
-          this.receive(msg);
-        }
-      } catch {
-        /* Ignore Electron diagnostics. */
-      }
-    });
+    this.writeDesktop({ type: 'play', cue });
+  }
+
+  private launchDesktop(): boolean {
+    if (this.desktop) return true;
+    if (!this.desktopApp) return false;
+
+    const { executable, folder } = this.desktopApp;
+    const pipe = '\\\\.\\pipe\\devbalance-buddy-' + randomUUID();
+    const server = createServer();
     const close = () => {
-      clearTimeout(startup);
-      reader.close();
-      if (this.desktop === child) {
+      if (this.desktop === desktop) {
         this.disconnect();
         this.finishDesktopDelivery(true);
-        void vscode.window.showInformationMessage(
-          'Desktop Buddy unavailable. Using native reminders.'
-        );
       }
     };
-    const startup = setTimeout(close, 15_000);
-    child.stdin.on('error', close);
-    child.once('error', close);
-    child.once('exit', close);
+    const desktop: DesktopConnection = { server, startup: setTimeout(close, 15_000) };
+    this.desktop = desktop;
+    this.onDesktopStateChange();
+    server.once('error', close);
+    server.on('connection', (socket) => {
+      if (this.desktop !== desktop || desktop.socket) {
+        socket.destroy();
+        return;
+      }
+      desktop.socket = socket;
+      server.close();
+      socket.once('error', close);
+      socket.once('close', close);
+      const reader = createInterface({ input: socket });
+      reader.on('line', (line) => {
+        if (this.desktop !== desktop) return;
+        if (line === 'ready') {
+          clearTimeout(desktop.startup);
+          this.connected = true;
+          this.playDesktopCue();
+          this.onDesktopStateChange();
+          return;
+        }
+        try {
+          const message = JSON.parse(line);
+          if (message?.type === 'notified' && message.id === this.desktopDelivery?.cue.id) {
+            this.finishDesktopDelivery();
+          } else {
+            this.receive(message);
+          }
+        } catch {
+          /* Ignore malformed helper messages. */
+        }
+      });
+    });
+    server.listen(pipe, () => {
+      if (this.desktop !== desktop) return;
+      const env: NodeJS.ProcessEnv = {
+        ...process.env,
+        DEVBALANCE_BUDDY_PIPE: pipe,
+        DEVBALANCE_BUDDY_WEBVIEW: path.join(
+          this.context.extensionPath,
+          'dist',
+          'webview',
+          'index.html'
+        )
+      };
+      delete env.ELECTRON_RUN_AS_NODE;
+      const child = spawn(executable, [folder], { windowsHide: true, stdio: 'ignore', env });
+      desktop.child = child;
+      child.once('error', close);
+      child.once('exit', close);
+    });
+    return true;
   }
   private disconnect() {
-    const child = this.desktop;
+    const desktop = this.desktop;
     this.desktop = undefined;
     this.connected = false;
-    child?.stdin.end();
-    child?.kill();
-    if (child) this.onDesktopStateChange();
+    if (!desktop) return;
+    clearTimeout(desktop.startup);
+    if (desktop.server.listening) desktop.server.close();
+    desktop.socket?.end();
+    if (desktop.child && desktop.child.exitCode === null) {
+      const child = desktop.child;
+      const stop = setTimeout(() => child.kill(), 2000);
+      stop.unref();
+      child.once('close', () => clearTimeout(stop));
+    }
+    this.onDesktopStateChange();
   }
   dispose() {
     this.finishDesktopDelivery();

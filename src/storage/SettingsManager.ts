@@ -186,7 +186,10 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-export function deepMerge<T extends Record<string, unknown>>(base: T, patch: Record<string, unknown>): T {
+export function deepMerge<T extends Record<string, unknown>>(
+  base: T,
+  patch: Record<string, unknown>
+): T {
   const result: Record<string, unknown> = { ...base };
   for (const [key, val] of Object.entries(patch)) {
     if (key === '__proto__' || key === 'constructor' || key === 'prototype') {
@@ -213,7 +216,10 @@ export class SettingsManager {
     private readonly syncWithVsCodeConfig = true
   ) {
     this.current = this.loadInitialSettings();
-    if (this.syncWithVsCodeConfig && typeof vscode.workspace?.onDidChangeConfiguration === 'function') {
+    if (
+      this.syncWithVsCodeConfig &&
+      typeof vscode.workspace?.onDidChangeConfiguration === 'function'
+    ) {
       this.configDisposable = vscode.workspace.onDidChangeConfiguration((e) => {
         if (this.isSyncingToVsCode || !e.affectsConfiguration('devbalance')) {
           return;
@@ -237,10 +243,7 @@ export class SettingsManager {
   }
 
   async updateSettings(patch: Record<string, unknown>): Promise<DevBalanceSettings> {
-    const merged = deepMerge(
-      this.current as unknown as Record<string, unknown>,
-      patch
-    );
+    const merged = deepMerge(this.current as unknown as Record<string, unknown>, patch);
     const parsed = DevBalanceSettingsSchema.safeParse(merged);
     if (!parsed.success) {
       const msg = parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ');
@@ -284,6 +287,7 @@ export class SettingsManager {
       throw new Error(`Invalid imported settings: ${msg}`);
     }
     this.current = parsed.data;
+    this.current.version = Math.max(this.current.version, createDefaultSettings().version);
     await this.storage.setState(STORAGE_KEYS.SETTINGS, this.current);
     await this.pushToVsCodeConfiguration(this.current);
     this.logger.info('Settings imported successfully');
@@ -307,6 +311,12 @@ export class SettingsManager {
       const parsed = DevBalanceSettingsSchema.safeParse(merged);
       if (parsed.success) {
         candidate = parsed.data;
+        if (candidate.version === 1) {
+          if (process.platform === 'win32' && !vscode.env.remoteName) {
+            candidate.buddy.mode = defaults.buddy.mode;
+          }
+          candidate.version = defaults.version;
+        }
       } else {
         this.logger.warn('Persisted settings invalid; recovering with defaults');
       }

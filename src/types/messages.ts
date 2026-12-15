@@ -59,7 +59,6 @@ type SettingsPatch<T> = { [K in keyof T]?: T[K] extends object ? SettingsPatch<T
 
 export type WebviewToExtensionMessage =
   | { type: 'previewBuddy' }
-  | { type: 'connectBuddy' }
   | { type: 'ready' }
   | { type: 'navigate'; section: DashboardSection }
   | { type: 'openAnalyticsPanel' }

@@ -7,16 +7,3 @@ contextBridge.exposeInMainWorld('buddyPort', {
     return () => ipcRenderer.removeListener('cue', listener);
   }
 });
-let interactive = false;
-function hit(next) {
-  if (interactive !== next) {
-    interactive = next;
-    ipcRenderer.send('hit', next);
-  }
-}
-window.addEventListener('mousemove', (event) => hit(!!event.target.closest?.('.buddy-speech')));
-window.addEventListener('DOMContentLoaded', () =>
-  new MutationObserver(() => {
-    if (!document.querySelector('.buddy-speech')) hit(false);
-  }).observe(document.body, { childList: true, subtree: true })
-);

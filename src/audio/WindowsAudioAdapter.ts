@@ -1,26 +1,37 @@
 import { spawn } from 'node:child_process';
+import { createInterface } from 'node:readline';
 import type { AudioAdapter, AudioPlaybackHandle } from './AudioAdapter';
 
 const POWERSHELL_MEDIA_SCRIPT = [
+  "$ErrorActionPreference = 'Stop';",
   'Add-Type -AssemblyName PresentationCore,WindowsBase;',
   '$audioPath = $env:DEVBALANCE_AUDIO_PATH;',
-  'if (-not $audioPath -or -not (Test-Path -LiteralPath $audioPath)) { Write-Error "Missing audio file"; exit 2 }',
+  "if (-not $audioPath -or -not (Test-Path -LiteralPath $audioPath)) { throw 'Missing audio file' }",
   '$resolved = (Resolve-Path -LiteralPath $audioPath).Path;',
   '$vol = 0.8;',
   '[void][double]::TryParse($env:DEVBALANCE_AUDIO_VOLUME, [System.Globalization.NumberStyles]::Float, [System.Globalization.CultureInfo]::InvariantCulture, [ref]$vol);',
   '$vol = [Math]::Max(0.0, [Math]::Min(1.0, $vol));',
   '$player = New-Object System.Windows.Media.MediaPlayer;',
-  '$player.Volume = $vol;',
   '$frame = New-Object System.Windows.Threading.DispatcherFrame;',
   '$exitCode = 0;',
+  '$player.Add_MediaOpened({',
+  '  if (-not $player.HasAudio) {',
+  "    [Console]::Error.WriteLine('The selected file contains no audio stream.');",
+  '    $script:exitCode = 3;',
+  '    $frame.Continue = $false;',
+  '    return;',
+  '  }',
+  '  $player.Volume = $vol;',
+  '  $player.Play();',
+  "  [Console]::WriteLine('playing');",
+  '});',
   '$player.Add_MediaEnded({ $frame.Continue = $false });',
-  '$player.Add_MediaFailed({ param($s,$e); $script:exitCode = 3; $frame.Continue = $false });',
+  '$player.Add_MediaFailed({ param($s,$e); [Console]::Error.WriteLine($e.ErrorException.Message); $script:exitCode = 3; $frame.Continue = $false });',
   '$timer = New-Object System.Windows.Threading.DispatcherTimer;',
   '$timer.Interval = [TimeSpan]::FromMinutes(5);',
   '$timer.Add_Tick({ $frame.Continue = $false });',
   '$timer.Start();',
   '$player.Open([System.Uri]::new($resolved));',
-  '$player.Play();',
   '[System.Windows.Threading.Dispatcher]::PushFrame($frame);',
   '$timer.Stop();',
   '$player.Close();',
@@ -45,7 +56,7 @@ export class WindowsAudioAdapter implements AudioAdapter {
       {
         shell: false,
         windowsHide: true,
-        stdio: ['ignore', 'ignore', 'pipe'],
+        stdio: ['ignore', 'pipe', 'pipe'],
         env: {
           ...process.env,
           DEVBALANCE_AUDIO_PATH: filePath,
@@ -56,6 +67,13 @@ export class WindowsAudioAdapter implements AudioAdapter {
 
     let stopped = false;
     let stderrText = '';
+    let playing = false;
+    let resolvePlayback!: () => void;
+    let rejectPlayback!: (error: Error) => void;
+    const playbackStarted = new Promise<void>((resolve, reject) => {
+      resolvePlayback = resolve;
+      rejectPlayback = reject;
+    });
     child.stderr?.on('data', (chunk: Buffer) => {
       stderrText += chunk.toString('utf8');
     });
@@ -70,6 +88,9 @@ export class WindowsAudioAdapter implements AudioAdapter {
       }
       completed = true;
       completionError = err;
+      clearTimeout(startupTimer);
+      output.close();
+      if (!playing) rejectPlayback(err ?? new Error('Windows audio player exited before playback'));
       for (const cb of listeners) {
         cb(err);
       }
@@ -80,15 +101,32 @@ export class WindowsAudioAdapter implements AudioAdapter {
       finalize(err);
     });
 
-    child.once('exit', (code) => {
+    child.once('close', (code) => {
       if (stopped || code === 0) {
         finalize(undefined);
       } else {
-        finalize(new Error(stderrText.trim() || `Windows audio player exited with code ${code ?? 'unknown'}`));
+        finalize(
+          new Error(
+            stderrText.trim() || `Windows audio player exited with code ${code ?? 'unknown'}`
+          )
+        );
       }
     });
 
+    const startupTimer = setTimeout(() => {
+      finalize(new Error('Windows audio player did not start playback within 15 seconds'));
+      child.kill();
+    }, 15_000);
+    const output = createInterface({ input: child.stdout });
+    output.on('line', (line) => {
+      if (line.trim() !== 'playing' || completed) return;
+      playing = true;
+      clearTimeout(startupTimer);
+      resolvePlayback();
+    });
+
     return {
+      ready: playbackStarted,
       stop: async () => {
         if (stopped || completed) {
           return;

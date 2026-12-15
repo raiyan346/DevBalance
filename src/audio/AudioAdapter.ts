@@ -1,4 +1,5 @@
 export interface AudioPlaybackHandle {
+  ready?: Promise<void>;
   stop(): Promise<void>;
   onComplete(callback: (error?: Error) => void): void;
 }

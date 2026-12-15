@@ -1,14 +1,46 @@
 const { app, BrowserWindow, ipcMain, screen } = require('electron');
 const { spawn } = require('node:child_process');
+const { createConnection } = require('node:net');
 const { createInterface } = require('node:readline');
 const path = require('node:path');
 let win,
   tracking,
   cue,
   expiry,
-  displayed = false;
+  displayed = false,
+  actionArea,
+  mouseTimer,
+  acceptsMouse = false;
+
+function updateMouseInput() {
+  let inside = false;
+  if (actionArea && win.isVisible()) {
+    const cursor = screen.getCursorScreenPoint();
+    const bounds = win.getContentBounds();
+    const x = cursor.x - bounds.x;
+    const y = cursor.y - bounds.y;
+    const area = actionArea;
+    inside = x >= area.x && x < area.x + area.width && y >= area.y && y < area.y + area.height;
+  }
+  if (inside !== acceptsMouse) {
+    acceptsMouse = inside;
+    win.setIgnoreMouseEvents(!inside);
+  }
+}
+
+function setActionArea(area) {
+  actionArea = area;
+  if (area) mouseTimer ??= setInterval(updateMouseInput, 16);
+  else {
+    clearInterval(mouseTimer);
+    mouseTimer = undefined;
+  }
+  if (win && !win.isDestroyed()) updateMouseInput();
+}
+
 function stop() {
   clearTimeout(expiry);
+  setActionArea(undefined);
   tracking?.kill();
   tracking = undefined;
   cue = undefined;
@@ -16,7 +48,6 @@ function stop() {
   if (win && !win.isDestroyed()) {
     win.webContents.send('cue', { type: 'clear' });
     win.hide();
-    win.setIgnoreMouseEvents(true, { forward: true });
   }
 }
 function show(packet) {
@@ -31,15 +62,22 @@ function show(packet) {
     [
       '-NoProfile',
       '-NonInteractive',
-      '-Command',
-      require('node:fs').readFileSync(path.join(__dirname, 'bounds.ps1'), 'utf8')
+      '-EncodedCommand',
+      Buffer.from(
+        require('node:fs').readFileSync(path.join(__dirname, 'bounds.ps1'), 'utf8'),
+        'utf16le'
+      ).toString('base64')
     ],
     {
       windowsHide: true,
       env: { ...process.env, BUDDY_BACKGROUND: cue.settings.hideInactive ? '0' : '1' }
     }
   ));
-  tracker.on('error', () => app.quit());
+  tracker.stderr.pipe(process.stderr);
+  tracker.on('error', (error) => {
+    console.error(error);
+    app.quit();
+  });
   tracker.on('exit', () => {
     if (tracking === tracker) app.quit();
   });
@@ -47,6 +85,7 @@ function show(packet) {
     if (tracker !== tracking) return;
     if (line === 'minimized' || (line === 'inactive' && cue.settings.hideInactive)) {
       win.hide();
+      updateMouseInput();
       return;
     }
     const values = line.split(',').map(Number);
@@ -61,6 +100,7 @@ function show(packet) {
       height: h
     });
     if (!win.isVisible()) win.showInactive();
+    updateMouseInput();
     if (!displayed) {
       displayed = true;
       win.webContents.send('cue', packet);
@@ -70,6 +110,14 @@ function show(packet) {
 app
   .whenReady()
   .then(async () => {
+    const { DEVBALANCE_BUDDY_PIPE: pipe, DEVBALANCE_BUDDY_WEBVIEW: webview } = process.env;
+    if (!pipe || !webview) throw new Error('Missing Hydration Buddy connection details');
+    const channel = createConnection(pipe);
+    channel.once('error', (error) => {
+      console.error(error);
+      app.exit(1);
+    });
+    channel.once('close', () => app.quit());
     win = new BrowserWindow({
       show: false,
       frame: false,
@@ -89,21 +137,28 @@ app
     });
     win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
     win.webContents.on('will-navigate', (event) => event.preventDefault());
-    win.setIgnoreMouseEvents(true, { forward: true });
-    ipcMain.on('hit', (event, hit) => {
-      if (event.sender === win.webContents) win.setIgnoreMouseEvents(!hit, { forward: true });
-    });
+    win.setIgnoreMouseEvents(true);
     ipcMain.on('buddy', (event, msg) => {
       if (event.sender !== win.webContents) return;
-      if (msg.type === 'ready') process.stdout.write('ready\n');
+      if (msg.type === 'ready') channel.write('ready\n');
       if (!cue || msg.id !== cue.id) return;
+      if (msg.type === 'action-area') {
+        const area = msg.area;
+        setActionArea(
+          area &&
+            [area.x, area.y, area.width, area.height].every(Number.isFinite) &&
+            area.width > 0 &&
+            area.height > 0
+            ? area
+            : undefined
+        );
+      }
       if (msg.type === 'finished') stop();
       if (msg.type === 'action' || (msg.type === 'notified' && win.isVisible())) {
-        process.stdout.write(JSON.stringify(msg) + '\n');
+        channel.write(JSON.stringify(msg) + '\n');
       }
     });
-    const input = createInterface({ input: process.stdin });
-    input.on('close', () => app.quit());
+    const input = createInterface({ input: channel });
     input.on('line', (line) => {
       let msg;
       try {
@@ -116,7 +171,10 @@ app
         stop();
       } else if (msg.type === 'result' && msg.id === cue?.id) win.webContents.send('cue', msg);
     });
-    await win.loadFile(process.argv[2], { hash: 'desktop-buddy' });
+    await win.loadFile(webview, { hash: 'desktop-buddy' });
   })
-  .catch(() => app.quit());
+  .catch((error) => {
+    console.error(error);
+    app.exit(1);
+  });
 app.on('before-quit', stop);

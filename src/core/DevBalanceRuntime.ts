@@ -405,9 +405,6 @@ export class DevBalanceRuntime implements vscode.Disposable {
         case 'previewBuddy':
           this.buddy.preview();
           break;
-        case 'connectBuddy':
-          await vscode.commands.executeCommand('devbalance.connectBuddy');
-          break;
         case 'ready':
           this.emitSnapshot();
           break;

@@ -1,3 +1,9 @@
 # Changelog
+## 1.0.2
+Fixed mouse input on the Windows Hydration Buddy and improved Azan playback startup. Friday preparation reminders can play Azan when their time matches the configured audio timing.
+
+## 1.0.1
+The Windows package includes the Hydration Buddy overlay. It starts automatically and walks across the VS Code window for previews and water reminders.
+
 ## 1.0.0
 Initial local release: sidebar, analytics, settings, offline prayer times, Azan, hydration, wellness, custom reminders and Pomodoro.

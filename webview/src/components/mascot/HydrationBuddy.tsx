@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { CheckCircle2, Droplet, Clock3, X } from 'lucide-react';
 import type { Cue, BuddyAction } from '../../../../src/types/mascot';
 import { getVsCodeApi } from '../../hooks/useVsCodeApi';
@@ -38,6 +38,7 @@ export function HydrationBuddy() {
   const [cue, setCue] = useState<Cue>();
   const [phase, setPhase] = useState<Phase>('idle');
   const [busy, setBusy] = useState(false);
+  const speech = useRef<HTMLElement>(null);
   const active = useRef<string>();
   const action = useRef<BuddyAction>();
   const locked = useRef(false);
@@ -115,6 +116,25 @@ export function HydrationBuddy() {
       }
     }
   }, [phase, cue]);
+  useLayoutEffect(() => {
+    const bubble = speech.current;
+    if (!desk || !bubble || phase !== 'waiting' || !cue) return;
+    const updateActionArea = () => {
+      const { x, y, width, height } = bubble.getBoundingClientRect();
+      send({ type: 'action-area', id: cue.id, area: { x, y, width, height } });
+    };
+    const observer = new ResizeObserver(updateActionArea);
+    observer.observe(bubble);
+    window.addEventListener('resize', updateActionArea);
+    bubble.addEventListener('animationend', updateActionArea);
+    updateActionArea();
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', updateActionArea);
+      bubble.removeEventListener('animationend', updateActionArea);
+      send({ type: 'action-area', id: cue.id, area: null });
+    };
+  }, [cue, phase]);
   if (!cue)
     return desk ? null : (
       <div className="buddy-rest">
@@ -152,7 +172,11 @@ export function HydrationBuddy() {
         <CharacterSprite />
       </div>
       {(phase === 'waiting' || done) && (
-        <section className="buddy-speech" aria-label={ta ? 'தண்ணீர் நண்பன்' : 'Hydration Buddy'}>
+        <section
+          ref={speech}
+          className="buddy-speech"
+          aria-label={ta ? 'தண்ணீர் நண்பன்' : 'Hydration Buddy'}
+        >
           <div className="buddy-line" role="status">
             {done ? <CheckCircle2 /> : <Droplet />}
             <strong>
