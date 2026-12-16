@@ -67,4 +67,30 @@ export async function run() {
     assert.equal(snapshot().desktopBuddyStatus, 'connected');
     assert.equal(snapshot().todayHydration.totalMl, before);
   }
+  if (process.env.DEVBALANCE_TEST_EXPIRY === '1') {
+    await runtime.settingsManager.updateSettings({
+      hydration: { enabled: true, intervalMinutes: 1, respectWorkingHours: false },
+      notifications: { respectQuietHours: false },
+      buddy: { enabled: true, mode: 'desktop', walkSeconds: 1 }
+    });
+    await runtime.hydrationService.snooze(1);
+    await runtime.scheduler.reconcile();
+    const due = snapshot().nextHydrationAt;
+    assert.ok(due > Date.now() + 58000);
+    const oldId = buddy.session.current?.id;
+    while (
+      Date.now() < due + 7000 &&
+      (!buddy.session.current || buddy.session.current.id === oldId)
+    )
+      await new Promise((r) => setTimeout(r, 100));
+    const cue = buddy.session.current;
+    assert.ok(cue && cue.id !== oldId && !cue.preview, 'No scheduled Buddy after expiry');
+    assert.ok(Date.now() >= due);
+    console.log('Scheduled Buddy fired at expiry');
+    await new Promise((r) => setTimeout(r, 8000));
+    assert.ok(!buddy.desktopDelivery, 'Desktop did not acknowledge or fall back');
+    console.log('Buddy delivery: ' + (buddy.visible ? 'panel' : 'desktop'));
+    await buddy.respond(cue.id, 'dismiss');
+    assert.equal(snapshot().todayHydration.totalMl, before);
+  }
 }

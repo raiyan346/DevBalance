@@ -4,7 +4,13 @@ import * as path from 'node:path';
 import { FILE_NAMES, LIMITS } from '../config/constants';
 import type { Logger } from '../utils/logger';
 
+export interface WaterDeadline {
+  at: number;
+  minutes: number;
+  snoozed: boolean;
+}
 interface LockRecord {
+  water?: WaterDeadline;
   ownerId: string;
   pid: number;
   heartbeatAt: number;
@@ -44,7 +50,53 @@ export class SchedulerCoordinator {
   }
 
   isOwner(): boolean {
+    if (this.ownsLock && this.readLock()?.ownerId !== this.ownerId) this.setOwnership(false);
     return this.ownsLock;
+  }
+
+  // VS Code windows have separate extension hosts. Transfer the existing deadline
+  // with the lease rather than starting another interval in the focused window.
+  focus(): boolean {
+    try {
+      fs.mkdirSync(this.storageDir, { recursive: true });
+      const current = this.readLock();
+      if (current?.ownerId === this.ownerId && this.ownsLock) return false;
+      this.writeLockAtomic({
+        ownerId: this.ownerId,
+        pid: process.pid,
+        heartbeatAt: Date.now(),
+        water: current?.water
+      });
+      this.setOwnership(true);
+      return true;
+    } catch (err) {
+      this.logger.warn('Could not transfer scheduler: ' + String(err));
+      return false;
+    }
+  }
+
+  waterDeadline() {
+    return this.readLock()?.water;
+  }
+
+  publishWater(water: WaterDeadline | undefined) {
+    if (!this.ownsLock) return;
+    const current = this.readLock();
+    if (current?.ownerId !== this.ownerId) {
+      this.setOwnership(false);
+      return;
+    }
+    if (
+      current.water?.at === water?.at &&
+      current.water?.minutes === water?.minutes &&
+      current.water?.snoozed === water?.snoozed
+    )
+      return;
+    try {
+      this.writeLockAtomic({ ...current, water });
+    } catch (err) {
+      this.logger.warn('Could not share hydration time: ' + String(err));
+    }
   }
 
   start(): boolean {
@@ -66,6 +118,7 @@ export class SchedulerCoordinator {
         const current = this.readLock();
         if (current && current.ownerId === this.ownerId) {
           this.writeLockAtomic({
+            water: current.water,
             ownerId: this.ownerId,
             pid: process.pid,
             heartbeatAt: nowMs
@@ -147,9 +200,7 @@ export class SchedulerCoordinator {
       cleanupFd = fs.openSync(this.cleanupLockPath, 'wx');
       const current = this.readLock();
       const stillStale =
-        !current ||
-        nowMs - current.heartbeatAt > this.leaseTtlMs ||
-        !isProcessAlive(current.pid);
+        !current || nowMs - current.heartbeatAt > this.leaseTtlMs || !isProcessAlive(current.pid);
       if (stillStale) {
         try {
           fs.unlinkSync(this.lockPath);
@@ -213,7 +264,9 @@ export class SchedulerCoordinator {
   private setOwnership(next: boolean): void {
     if (this.ownsLock !== next) {
       this.ownsLock = next;
-      this.logger.info(next ? 'Acquired active scheduler lock' : 'Scheduler running in standby mode');
+      this.logger.info(
+        next ? 'Acquired active scheduler lock' : 'Scheduler running in standby mode'
+      );
       this.onOwnershipChange?.(next);
     }
   }

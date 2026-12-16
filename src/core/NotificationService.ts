@@ -33,8 +33,8 @@ export class NotificationService {
     private readonly logger: Logger
   ) {}
 
-  async loadLedger(): Promise<void> {
-    if (this.ledgerLoaded) return;
+  async loadLedger(refresh = false): Promise<void> {
+    if (!refresh && this.ledgerLoaded) return;
     const { data } = await this.storage.readJsonFile<Record<string, number>>(
       FILE_NAMES.DELIVERED_LEDGER
     );

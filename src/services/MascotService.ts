@@ -192,14 +192,21 @@ export class MascotService implements vscode.WebviewViewProvider {
                 : 'Hydration Buddy could not reach the VS Code window. Bring VS Code to the foreground and try Preview again.'
             );
           }
-          if (!preview && settings.enabled && (settings.autoReveal || this.visible))
+          if (
+            !preview &&
+            settings.enabled &&
+            (settings.autoReveal || this.visible || settings.mode === 'desktop')
+          )
             this.reveal(cue.id);
           notify?.(cue);
         }
       };
       this.playDesktopCue();
     } else {
-      if (preview || (settings.enabled && (settings.autoReveal || this.visible)))
+      if (
+        preview ||
+        (settings.enabled && (settings.autoReveal || this.visible || settings.mode === 'desktop'))
+      )
         this.reveal(cue.id);
       notify?.(cue);
     }

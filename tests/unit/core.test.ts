@@ -218,3 +218,39 @@ it('delivers the due water reminder and snooze exactly once, then restarts from 
     scheduler.dispose();
   }
 });
+import { mkdtempSync, rmdirSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { SchedulerCoordinator } from '../../src/core/SchedulerCoordinator';
+it('transfers one active hydration schedule to the focused VS Code window', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'buddy-lease-'));
+  const first = new SchedulerCoordinator(dir, console as unknown as Logger);
+  const next = new SchedulerCoordinator(dir, console as unknown as Logger);
+  try {
+    expect(first.start()).toBe(true);
+    expect(next.start()).toBe(false);
+    const due = { at: Date.now() + 60000, minutes: 1, snoozed: true };
+    first.publishWater(due);
+    expect(next.focus()).toBe(true);
+    expect(first.isOwner()).toBe(false);
+    expect(first.tryAcquireOrRenew()).toBe(false);
+    expect(next.isOwner()).toBe(true);
+    expect(next.waterDeadline()).toEqual(due);
+    const water = new HydrationService(
+      {} as HistoryManager,
+      { getState: () => undefined } as unknown as StorageManager
+    );
+    const config = createDefaultSettings();
+    config.hydration.intervalMinutes = 1;
+    water.adoptDeadline(next.waterDeadline(), config);
+    expect(water.getNextReminderTimestamp(config, due.at - 5000)).toBe(due.at);
+    expect(water.isSnoozed).toBe(true);
+    expect(first.focus()).toBe(true);
+    expect(next.isOwner()).toBe(false);
+    expect(first.waterDeadline()).toEqual(due);
+  } finally {
+    first.release();
+    next.release();
+    rmdirSync(dir);
+  }
+});

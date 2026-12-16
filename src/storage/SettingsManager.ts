@@ -229,6 +229,10 @@ export class SettingsManager {
     }
   }
 
+  refreshFromStorage() {
+    this.current = this.loadInitialSettings();
+  }
+
   getSettings(): DevBalanceSettings {
     return structuredClone(this.current);
   }

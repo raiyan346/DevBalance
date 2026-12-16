@@ -2,7 +2,7 @@
   "name": "devbalance",
   "displayName": "DevBalance",
   "description": "Code. Hydrate. Pray. Repeat. Intelligent hydration reminders, offline Salah & Jumu'ah scheduling, custom Azan audio, Pomodoro focus timer, wellness breaks, and analytics.",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "publisher": "devbalance",
   "license": "MIT",
   "icon": "assets/icon.png",

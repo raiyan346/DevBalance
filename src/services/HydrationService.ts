@@ -85,6 +85,20 @@ export class HydrationService {
     await this.storage.setState(STORAGE_KEYS.HYDRATION_SNOOZE_UNTIL, null);
   }
 
+  adoptDeadline(
+    deadline: import('../core/SchedulerCoordinator').WaterDeadline | undefined,
+    settings: DevBalanceSettings
+  ) {
+    if (
+      !deadline ||
+      !Number.isFinite(deadline.at) ||
+      deadline.minutes !== settings.hydration.intervalMinutes
+    )
+      return;
+    this.interval = deadline.minutes;
+    this.lastReminderAt = deadline.at - deadline.minutes * 60000;
+    this.snoozeUntil = deadline.snoozed ? deadline.at : null;
+  }
   markTriggered(nowMs: number): void {
     this.lastReminderAt = nowMs;
     this.snoozeUntil = null;

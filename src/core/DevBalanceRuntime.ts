@@ -183,7 +183,21 @@ export class DevBalanceRuntime implements vscode.Disposable {
       this.audioService.onDidChangeState(() => {
         this.emitSnapshot();
       }),
+      vscode.window.onDidChangeWindowState((state) => {
+        if (state.focused) void this.focusScheduler();
+      }),
       this.scheduler.onDidChangeSchedule(() => {
+        const settings = this.settingsManager.getSettings();
+        const at = this.hydrationService.getNextReminderTimestamp(settings);
+        this.coordinator.publishWater(
+          at === null
+            ? undefined
+            : {
+                at,
+                minutes: settings.hydration.intervalMinutes,
+                snoozed: this.hydrationService.isSnoozed
+              }
+        );
         this.emitSnapshot();
       }),
       vscode.window.onDidChangeActiveColorTheme((theme) => {
@@ -198,6 +212,11 @@ export class DevBalanceRuntime implements vscode.Disposable {
       })
     );
 
+    if (vscode.window.state.focused && this.coordinator.focus())
+      this.hydrationService.adoptDeadline(
+        this.coordinator.waterDeadline(),
+        this.settingsManager.getSettings()
+      );
     await this.scheduler.start();
 
     const snapshot = this.getSnapshot();
@@ -730,6 +749,16 @@ export class DevBalanceRuntime implements vscode.Disposable {
     this.snapshotListeners.clear();
     this.messageListeners.clear();
     this.logger.dispose();
+  }
+
+  private async focusScheduler() {
+    if (!this.coordinator.focus()) return;
+    this.settingsManager.refreshFromStorage();
+    const settings = this.settingsManager.getSettings();
+    this.hydrationService.adoptDeadline(this.coordinator.waterDeadline(), settings);
+    await Promise.all([this.notificationService.loadLedger(true), this.historyManager.load()]);
+    this.prayerService.invalidateCache();
+    await this.scheduler.reconcile(true);
   }
 
   private async handleSettingsUpdated(next: DevBalanceSettings): Promise<void> {

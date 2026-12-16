@@ -225,6 +225,7 @@ export class Scheduler {
     }
 
     for (const evt of timely) {
+      if (!this.coordinator.isOwner()) return;
       if (await this.notifications.hasDelivered(evt.id, nowMs)) {
         if (evt.category === 'hydration') this.hydrationService.markTriggered(nowMs);
         continue;
