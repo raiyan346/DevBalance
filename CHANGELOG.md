@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.7
+
+Uses the new DevBalance logo for the extension, dashboard, and Activity Bar.
+
 ## 1.0.6
 
 Replaced the DevBalance artwork with the supplied logo and a matching Activity Bar icon.
