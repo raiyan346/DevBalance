@@ -1,4 +1,9 @@
 # Changelog
+
+## 1.0.6
+
+Replaced the DevBalance artwork with the supplied logo and a matching Activity Bar icon.
+
 ## 1.0.3
 Hydration Buddy uses a separate Windows popup for Drank Water, Snooze, and Dismiss. The walking animation passes mouse input through to VS Code.
 

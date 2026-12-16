@@ -15,7 +15,7 @@ export function buildWebviewHtml(
   const styleUri = webview.asWebviewUri(
     vscode.Uri.joinPath(extensionUri, 'dist', 'webview', 'assets', 'index.css')
   );
-  const logoUri = webview.asWebviewUri(vscode.Uri.joinPath(extensionUri, 'assets', 'logo.svg'));
+  const logoUri = webview.asWebviewUri(vscode.Uri.joinPath(extensionUri, 'assets', 'icon.png'));
 
   const csp = [
     `default-src 'none'`,
